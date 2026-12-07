@@ -14,12 +14,25 @@ export function avviaRiferimenti() {
     provaCollegamento(false);
   });
   foglio.addEventListener("keydown", (evento) => {
-    if (evento.key === "Enter" && !evento.target.matches("input, textarea")) provaCollegamento(true);
+    if (evento.key === "Enter" && !evento.defaultPrevented && !evento.target.matches("input, textarea")) provaCollegamento(true);
   });
 }
 
 export function aggiornaRiferimenti() {
   document.querySelectorAll(".riferimento").forEach((span) => {
+    if (span.dataset.calcolo) {
+      const campo = document.querySelector(`#foglio .calcolo-testo[data-calcolo-id="${CSS.escape(span.dataset.calcolo)}"]`);
+      if (!campo) {
+        span.textContent = "#RIF!";
+        span.classList.add("riferimento-errore");
+        span.title = "Campo formula non trovato";
+        return;
+      }
+      span.textContent = campo.querySelector(".calcolo-risultato")?.textContent || campo.dataset.risultato || campo.textContent || "";
+      span.classList.remove("riferimento-errore");
+      span.title = `Calcolo ${span.dataset.calcolo}`;
+      return;
+    }
     const id = span.dataset.tabella;
     const cella = span.dataset.cella;
     const tabella = document.querySelector(`.blocco-tabella[data-id="${CSS.escape(id)}"]`);
@@ -98,6 +111,29 @@ function mettiRiferimento(id, cella, delimitatore) {
 export function collegaCellaAlCursore(cursore, id, cella) {
   ripristinaCursore(cursore);
   mettiRiferimento(id, cella, " ");
+  aggiornaRiferimenti();
+  segnaModifica();
+}
+
+export function collegaCalcoloAlCursore(cursore, id) {
+  ripristinaCursore(cursore);
+  const selezione = window.getSelection();
+  if (!selezione?.rangeCount) return;
+  const range = selezione.getRangeAt(0);
+  const span = document.createElement("span");
+  span.className = "riferimento";
+  span.contentEditable = "false";
+  span.dataset.calcolo = id;
+  span.textContent = "…";
+  range.deleteContents();
+  range.insertNode(span);
+  const dopo = document.createTextNode(" ");
+  span.after(dopo);
+  const cursoreDopo = document.createRange();
+  cursoreDopo.setStart(dopo, dopo.textContent.length);
+  cursoreDopo.collapse(true);
+  selezione.removeAllRanges();
+  selezione.addRange(cursoreDopo);
   aggiornaRiferimenti();
   segnaModifica();
 }

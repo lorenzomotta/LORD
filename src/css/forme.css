@@ -89,8 +89,29 @@
   pointer-events: auto;
 }
 
-.blocco-forma.dietro .cornice-forma svg {
+.blocco-forma.dietro .cornice-forma svg,
+.blocco-forma.dietro:not(.scelta) .testo-fumetto {
   opacity: 0;
+}
+
+.testo-fumetto {
+  position: absolute;
+  z-index: 2;
+  box-sizing: border-box;
+  overflow: hidden;
+  margin: 0;
+  padding: 0;
+  font: 13px/1.25 Calibri, "Segoe UI", sans-serif;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  cursor: text;
+  outline: none;
+}
+
+.testo-fumetto.vuoto::before {
+  content: attr(data-placeholder);
+  color: #8a8175;
+  pointer-events: none;
 }
 
 .blocco-forma {

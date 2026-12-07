@@ -124,6 +124,18 @@ function pulisciInline(root) {
     span.replaceWith(document.createTextNode(span.textContent || ""));
   });
   root.querySelectorAll(".solo-editor").forEach((el) => el.remove());
+  root.querySelectorAll(".numero-lettere-sorgente").forEach((span) => {
+    span.replaceWith(...span.childNodes);
+  });
+  root.querySelectorAll(".numero-lettere-risultato").forEach((span) => {
+    span.replaceWith(...span.childNodes);
+  });
+  root.querySelectorAll(".commento").forEach((span) => {
+    span.replaceWith(...span.childNodes);
+  });
+  root.querySelectorAll(".formato-cursore-vuoto, .formato-riga-vuota").forEach((segnaposto) => {
+    segnaposto.replaceWith(document.createTextNode((segnaposto.textContent || "").replace(/\u200b/g, "")));
+  });
 }
 
 function tabellaPulita(figura) {
@@ -132,10 +144,9 @@ function tabellaPulita(figura) {
   const classeBordi = ["bordi-tutti", "bordi-cornice", "bordi-orizzontali", "bordi-nessuno"].find((nome) => figura.classList.contains(nome));
   if (classeBordi) wrap.classList.add(classeBordi);
   const titolo = figura.querySelector(".campo-titolo")?.value?.trim() || "";
-  const id = figura.dataset.id || "";
-  if (titolo || id) {
+  if (titolo) {
     const cap = document.createElement("figcaption");
-    cap.textContent = titolo ? `${id} — ${titolo}` : id;
+    cap.textContent = titolo;
     wrap.append(cap);
   }
   const table = document.createElement("table");

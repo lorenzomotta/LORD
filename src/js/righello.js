@@ -24,10 +24,10 @@ const NOMI = {
 
 // Il disegno di ogni tipo; "asta" dice a quanti pixel dal bordo sinistro sta la linea verticale.
 const SEGNI = {
-  sinistra: { asta: 1, disegno: '<path d="M1 0v9h9" />' },
-  centro: { asta: 5, disegno: '<path d="M5 0v9M0 9h10" />' },
-  destra: { asta: 9, disegno: '<path d="M9 0v9H0" />' },
-  decimale: { asta: 5, disegno: '<path d="M5 0v9M0 9h10" /><circle cx="8.5" cy="3.5" r="1.2" />' },
+  sinistra: { asta: 2, disegno: '<path d="M2 1v12h9" />' },
+  centro: { asta: 6, disegno: '<path d="M6 1v12M1 13h10" />' },
+  destra: { asta: 11, disegno: '<path d="M11 1v12H2" />' },
+  decimale: { asta: 6, disegno: '<path d="M6 1v12M1 13h10" /><circle cx="9.5" cy="5" r="1.5" />' },
 };
 
 const RIENTRI = {
@@ -104,10 +104,11 @@ function mostraTipo() {
   const tipo = document.getElementById("tipo-tabulazione");
   tipo.innerHTML = svgSegno(tipoScelto);
   tipo.title = `Tipo di tabulazione: ${NOMI[tipoScelto]}. Clic per cambiare tipo, poi clicca sul righello.`;
+  tipo.dataset.tipo = tipoScelto;
 }
 
 function svgSegno(tipo) {
-  return `<svg viewBox="0 0 10 10" aria-hidden="true">${SEGNI[tipo].disegno}</svg>`;
+  return `<svg viewBox="0 0 12 14" aria-hidden="true">${SEGNI[tipo].disegno}</svg>`;
 }
 
 function aggiorna() {
@@ -191,7 +192,7 @@ function creaRientro(quale, mm, scala) {
 
 function creaSegno(punto, scala) {
   const segno = document.createElement("span");
-  segno.className = "segno-tabulazione";
+  segno.className = `segno-tabulazione tabulazione-${punto.tipo}`;
   segno.dataset.tipo = punto.tipo;
   segno.dataset.pos = String(punto.pos);
   segno.style.left = `${punto.pos * scala - SEGNI[punto.tipo].asta}px`;

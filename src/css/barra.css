@@ -35,6 +35,7 @@
 
 .barra button,
 .barra select,
+.barra input[type="number"],
 .barra-formula button {
   border: 1px solid #d5cec0;
   background: #fffdf8;

@@ -7,12 +7,19 @@ import { avvisa, chiedi, conferma } from "./finestre.js";
 import { segnaModifica } from "./modifiche.js";
 import { zoomPagina } from "./zoom-pagina.js";
 import { aggiornaBordiTabella } from "./bordi-tabella.js";
+import { ricalcolaCalcoliTesto } from "./calcoli-testo.js";
 
 let cellaAttiva = null;
+let cellaInModifica = null;
+let valoreOriginaleModifica = null;
+let ultimoGripColonna = null;
+let tempoUltimoGripColonna = 0;
+let fermaDragColonna = null;
 
 export function avviaTabelle() {
   const formula = document.getElementById("formula");
   const totale = document.getElementById("btn-totale");
+  document.querySelectorAll(".blocco-tabella").forEach(assicuraParagrafoDopoTabella);
 
   let cursore = null;
   document.getElementById("btn-tabella").addEventListener("mousedown", () => {
@@ -21,6 +28,24 @@ export function avviaTabelle() {
   document.getElementById("btn-tabella").addEventListener("click", () => chiediTabella(cursore));
 
   foglio.addEventListener("mousedown", (evento) => {
+    const contenitoreTabella = evento.target.matches(".blocco-tabella, .misura-tabella, .cornice-tabella")
+      ? evento.target.closest(".blocco-tabella")
+      : null;
+    if (contenitoreTabella) {
+      assicuraParagrafoDopoTabella(contenitoreTabella);
+      const successivo = contenitoreTabella.nextElementSibling;
+      if (successivo?.tagName === "P") {
+        evento.preventDefault();
+        successivo.focus();
+        const range = document.createRange();
+        range.selectNodeContents(successivo);
+        range.collapse(false);
+        const selezione = window.getSelection();
+        selezione.removeAllRanges();
+        selezione.addRange(range);
+      }
+    }
+
     const tabellaCliccata = evento.target.closest(".blocco-tabella");
     if (tabellaCliccata && foglio.contains(tabellaCliccata)) scegliTabella(tabellaCliccata);
     const presaTabella = evento.target.closest("[data-ridimensiona-tabella]");
@@ -30,6 +55,17 @@ export function avviaTabelle() {
     }
     const gripColonna = evento.target.closest(".ridimensiona-colonna");
     if (gripColonna) {
+      const adesso = Date.now();
+      if (ultimoGripColonna === gripColonna && adesso - tempoUltimoGripColonna < 250) {
+        if (fermaDragColonna) fermaDragColonna();
+        evento.preventDefault();
+        ultimoGripColonna = null;
+        adattaColonnaAlContenuto(gripColonna.closest("th"));
+        return;
+      }
+      ultimoGripColonna = gripColonna;
+      tempoUltimoGripColonna = adesso;
+      setTimeout(() => { ultimoGripColonna = null; }, 250);
       iniziaRidimensionaColonna(evento, gripColonna.closest("th"));
       return;
     }
@@ -51,6 +87,49 @@ export function avviaTabelle() {
     if (evento.target.closest("td[data-cella]")) return;
     if (!evento.target.closest(".blocco-tabella")) deselezionaCella();
   });
+
+  foglio.addEventListener("dblclick", (evento) => {
+    const td = evento.target.closest("td[data-cella]");
+    if (!td || !foglio.contains(td)) return;
+    evento.preventDefault();
+    evento.stopPropagation();
+    avviaModificaCella(td);
+  });
+
+  foglio.addEventListener("input", (evento) => {
+    if (evento.target !== cellaInModifica) {
+      if (evento.target.classList.contains("campo-titolo")) {
+        evento.target.setAttribute("value", evento.target.value);
+        segnaModifica();
+      }
+      return;
+    }
+    const valore = evento.target.innerText.replace(/\n$/, "");
+    evento.target.dataset.raw = valore;
+    evento.target.dataset.html = evento.target.innerHTML;
+    document.getElementById("formula").value = valore;
+    segnaModifica();
+  });
+
+  foglio.addEventListener("keydown", (evento) => {
+    if (evento.target !== cellaInModifica) return;
+    if (evento.key === "Enter") {
+      evento.preventDefault();
+      terminaModificaCella(false);
+      sposta(evento.shiftKey ? -1 : 1, 0);
+    } else if (evento.key === "Tab") {
+      evento.preventDefault();
+      terminaModificaCella(false);
+      sposta(0, evento.shiftKey ? -1 : 1);
+    } else if (evento.key === "Escape") {
+      evento.preventDefault();
+      terminaModificaCella(true);
+    }
+  }, true);
+
+  foglio.addEventListener("blur", (evento) => {
+    if (evento.target === cellaInModifica) terminaModificaCella(false);
+  }, true);
 
   document.addEventListener("selezione-celle", (evento) => {
     const { ancora, celle, fuoco } = evento.detail || {};
@@ -106,6 +185,11 @@ export function avviaTabelle() {
       formula.value = cellaAttiva.dataset.raw || "";
       formula.blur();
     }
+  });
+
+  formula.addEventListener("input", () => {
+    if (!cellaAttiva) return;
+    scriviRaw(cellaAttiva, formula.value);
   });
 
   formula.addEventListener("blur", () => {
@@ -178,6 +262,7 @@ export function ricalcolaTutte() {
   const risultati = calcolaTutte(grezze);
   document.querySelectorAll(".blocco-tabella").forEach((figura) => {
     togliPulsantiRigaColonna(figura);
+    assicuraParagrafoDopoTabella(figura);
     assicuraCampoBordi(figura);
     assicuraPosizioneTabella(figura);
     assicuraBarraTabella(figura);
@@ -190,6 +275,7 @@ export function ricalcolaTutte() {
     applicaAspetto(td, risultati[`${id}.${td.dataset.cella}`]);
   });
   document.querySelectorAll(".blocco-tabella").forEach(aggiornaBordiTabella);
+  ricalcolaCalcoliTesto();
   aggiornaRiferimenti();
   document.dispatchEvent(new Event("tabelle-ricalcolate"));
 }
@@ -202,25 +288,25 @@ function applicaAspetto(td, risultato) {
   td.classList.remove("cella-euro");
 
   if (errore) {
-    td.textContent = risultato.errore;
+    impostaTestoVisibile(td, risultato.errore);
     td.classList.remove("cella-numero");
   } else if (tipo === "testo") {
-    td.textContent = testoRisultato(risultato);
+    impostaTestoVisibile(td, testoRisultato(risultato));
     td.classList.remove("cella-numero");
   } else if (tipo === "euro" || tipo === "numero") {
     const numero = numeroVisibile(risultato, td.dataset.raw);
     if (numero == null) {
-      td.textContent = testoRisultato(risultato);
+      impostaTestoVisibile(td, testoRisultato(risultato));
       td.classList.remove("cella-numero");
     } else {
-      td.textContent = tipo === "euro" ? formattaEuro(numero, decimaliDi(td)) : formattaNumero(numero, decimaliDi(td));
+      impostaTestoVisibile(td, tipo === "euro" ? formattaEuro(numero, decimaliDi(td)) : formattaNumero(numero, decimaliDi(td)));
       td.classList.add("cella-numero");
       if (tipo === "euro") td.classList.add("cella-euro");
     }
   } else {
     const decimali = decimaliDi(td);
     const arrotondato = decimali == null ? null : numeroVisibile(risultato, td.dataset.raw);
-    td.textContent = arrotondato == null ? testoRisultato(risultato) : formattaNumero(arrotondato, decimali);
+    impostaTestoVisibile(td, arrotondato == null ? testoRisultato(risultato) : formattaNumero(arrotondato, decimali));
     const numero = !risultato?.errore && (risultato?.daFormula ? typeof risultato.numero === "number" && !risultato.testo : parseNumero(td.dataset.raw) != null);
     td.classList.toggle("cella-numero", Boolean(numero) && (td.dataset.raw || "").trim() !== "");
   }
@@ -230,7 +316,7 @@ function applicaAspetto(td, risultato) {
 }
 
 function applicaAllineamento(td) {
-  td.classList.remove("allinea-sinistra", "allinea-centro", "allinea-destra");
+  td.classList.remove("allinea-sinistra", "allinea-centro", "allinea-destra", "allinea-giustifica");
   if (td.dataset.allinea) td.classList.add(`allinea-${td.dataset.allinea}`);
 }
 
@@ -505,12 +591,12 @@ function applicaPostoTabella(figura) {
   const posto = figura.dataset.posto || "sinistra";
   const misura = figura.querySelector(".misura-tabella");
   const cornice = figura.querySelector(".cornice-tabella");
-  for (const el of [misura, cornice]) {
+  for (const el of [figura, misura, cornice]) {
     if (!el) continue;
     el.classList.remove("posto-centro", "posto-destra");
   }
   if (!misura || posto === "sinistra") return;
-  misura.classList.add(posto === "centro" ? "posto-centro" : "posto-destra");
+  figura.classList.add(posto === "centro" ? "posto-centro" : "posto-destra");
 }
 
 function impostaBordiTabella(figura, valore) {
@@ -707,7 +793,7 @@ function togliColonna(figura, cella) {
   const riferimento = cellaUtile(figura, cella);
   const numero = riferimento ? (estensioneCella(riferimento)?.c1 || teste.length - 1) : teste.length - 1;
   if (colonnaDentroUnione(figura, numero)) {
-    avvisa("Questa colonna fa parte di una cella unita. Separala prima di toglierla.");
+    avvisa("Questa colonna fa parte di una cella unita. Separala prima di togliere.");
     return;
   }
   if (cellaAttiva && figura.contains(cellaAttiva) && estensioneCella(cellaAttiva)?.c1 === numero) deselezionaCella();
@@ -1039,8 +1125,7 @@ function applicaScalaTabella(figura, scala, naturale) {
     cornice.style.maxWidth = "";
     misura.style.width = "";
     misura.style.height = "";
-    applicaLarghezzaTabella(figura, parseFloat(figura.dataset.larghezza) || 100);
-    applicaPostoTabella(figura);
+    figura.style.width = "";
     return;
   }
   let larghezza = naturale?.w;
@@ -1059,7 +1144,7 @@ function applicaScalaTabella(figura, scala, naturale) {
   cornice.style.transform = `scale(${valore})`;
   misura.style.width = `${Math.round(larghezza * valore)}px`;
   misura.style.height = `${Math.round(altezza * valore)}px`;
-  applicaPostoTabella(figura);
+  figura.style.width = `${Math.round(larghezza * valore)}px`;
 }
 
 function applicaLarghezzaTabella(figura, percento) {
@@ -1075,10 +1160,12 @@ function applicaLarghezzaTabella(figura, percento) {
   cornice.style.maxWidth = "";
   if (valore >= 99.5) {
     delete figura.dataset.larghezza;
+    figura.style.width = "";
     misura.style.width = "";
   } else {
     figura.dataset.larghezza = String(Math.round(valore));
-    misura.style.width = `${Math.round(valore)}%`;
+    figura.style.width = `${Math.round(valore)}%`;
+    misura.style.width = "100%";
   }
   applicaPostoTabella(figura);
 }
@@ -1276,6 +1363,47 @@ function assicuraColgroup(figura) {
   });
 }
 
+function larghezzaContenuto(cella) {
+  const stile = getComputedStyle(cella);
+  const misura = document.createElement("span");
+  misura.style.cssText =
+    "position:fixed;left:-9999px;top:0;white-space:nowrap;visibility:hidden";
+  misura.style.font = stile.font;
+  misura.textContent = cella.textContent.trim() || " ";
+  document.body.appendChild(misura);
+  const larghezza = misura.offsetWidth;
+  misura.remove();
+  return (
+    larghezza +
+    (parseFloat(stile.paddingLeft) || 0) +
+    (parseFloat(stile.paddingRight) || 0) +
+    (parseFloat(stile.borderLeftWidth) || 0) +
+    (parseFloat(stile.borderRightWidth) || 0)
+  );
+}
+
+function adattaColonnaAlContenuto(th) {
+  const figura = th.closest(".blocco-tabella");
+  const indice = [...th.parentElement.children].indexOf(th);
+  const col = figura.querySelectorAll("colgroup col")[indice];
+  if (!col || th.dataset.nascosta === "1") return;
+  let minPx = 0;
+  const testa = figura.querySelector("thead tr")?.children[indice];
+  if (testa && !testa.colSpan && !testa.rowSpan) {
+    minPx = Math.max(minPx, larghezzaContenuto(testa));
+  }
+  figura.querySelectorAll("tbody tr").forEach((tr) => {
+    const cella = tr.children[indice];
+    if (!cella || cella.colSpan > 1 || cella.rowSpan > 1) return;
+    minPx = Math.max(minPx, larghezzaContenuto(cella));
+  });
+  minPx = Math.max(36, minPx);
+  col.style.width = `${minPx}px`;
+  salvaLarghezze(figura);
+  segnaModifica();
+  document.dispatchEvent(new Event("tabelle-ricalcolate"));
+}
+
 function iniziaRidimensionaColonna(evento, th) {
   evento.preventDefault();
   if (th.dataset.nascosta === "1") return;
@@ -1291,12 +1419,14 @@ function iniziaRidimensionaColonna(evento, th) {
   function muovi(e) {
     col.style.width = `${Math.max(36, larghezza + (e.clientX - partenza) / zoom)}px`;
   }
+  fermaDragColonna = fine;
   function fine() {
     document.removeEventListener("mousemove", muovi);
     document.removeEventListener("mouseup", fine);
     document.body.classList.remove("cursore-colonna");
     salvaLarghezze(figura);
     segnaModifica();
+    fermaDragColonna = null;
   }
   document.addEventListener("mousemove", muovi);
   document.addEventListener("mouseup", fine);
@@ -1444,7 +1574,7 @@ function iniziaSpostaRiga(evento, tr) {
     document.removeEventListener("mouseup", fine);
     document.body.classList.remove("cursore-sposta");
     pulisciBersaglio(figura);
-    if (mosso && !tr.dataset.totale) spostaRigaGrafica(figura, origine, destinazione);
+    if ( mosso && !tr.dataset.totale) spostaRigaGrafica(figura, origine, destinazione);
     else if (!mosso) document.dispatchEvent(new CustomEvent("scegli-asse", { detail: { tipo: "riga", riga: tr } }));
   }
   document.addEventListener("mousemove", muovi);
@@ -1805,4 +1935,79 @@ function sposta(deltaRiga, deltaColonna) {
     return est && colonna >= est.c1 && colonna <= est.c2 && riga >= est.r1 && riga <= est.r2;
   });
   if (td) selezionaCella(td);
+}
+
+function avviaModificaCella(td) {
+  if (!td || !foglio.contains(td)) return;
+  if (cellaInModifica && cellaInModifica !== td) terminaModificaCella(false);
+  impostaSelezione(td, [td], false);
+  valoreOriginaleModifica = td.dataset.raw ?? "";
+  cellaInModifica = td;
+  td.setAttribute("contenteditable", "true");
+  td.classList.add("cella-in-modifica");
+  td.textContent = valoreOriginaleModifica;
+  td.focus();
+
+  const selezione = window.getSelection();
+  const intervallo = document.createRange();
+  intervallo.selectNodeContents(td);
+  intervallo.collapse(false);
+  selezione.removeAllRanges();
+  selezione.addRange(intervallo);
+}
+
+function terminaModificaCella(anulla) {
+  if (!cellaInModifica) return;
+  const td = cellaInModifica;
+  const valore = anulla ? valoreOriginaleModifica : td.innerText.replace(/\n$/, "");
+
+  cellaInModifica = null;
+  valoreOriginaleModifica = null;
+  td.removeAttribute("contenteditable");
+  td.classList.remove("cella-in-modifica");
+  td.dataset.raw = valore ?? "";
+  if (anulla) delete td.dataset.html;
+  else td.dataset.html = td.innerHTML;
+  const formula = document.getElementById("formula");
+  formula.value = valore ?? "";
+  ricalcolaTutte();
+  segnaModifica();
+  td.blur();
+}
+
+export function celleTabellaSelezionate() {
+  const gruppo = [...document.querySelectorAll(".blocco-tabella td.selezionata")];
+  return gruppo.filter((td) => foglio.contains(td));
+}
+
+export function cellaTabellaInModifica() {
+  return cellaInModifica && foglio.contains(cellaInModifica) ? cellaInModifica : null;
+}
+
+function impostaTestoVisibile(td, testo) {
+  if (!(td.dataset.raw || "").trim().startsWith("=") && td.dataset.html) {
+    const temp = document.createElement("div");
+    temp.innerHTML = td.dataset.html;
+    if (temp.textContent === testo) {
+      td.innerHTML = td.dataset.html;
+      return;
+    }
+  }
+  td.textContent = testo;
+}
+
+function assicuraParagrafoDopoTabella(figura) {
+  if (!figura?.parentElement) return;
+  let prossimo = figura.nextElementSibling;
+  if (prossimo?.tagName === "P") {
+    prossimo.contentEditable = "true";
+    prossimo.classList.add("dopo-tabella");
+    if (!prossimo.querySelector("br") && !prossimo.textContent) prossimo.append(document.createElement("br"));
+    return;
+  }
+  const vuoto = document.createElement("p");
+  vuoto.className = "dopo-tabella";
+  vuoto.contentEditable = "true";
+  vuoto.append(document.createElement("br"));
+  figura.after(vuoto);
 }

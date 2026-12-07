@@ -13,10 +13,36 @@
 
 .commento {
   background: #fff3c4;
-  border-bottom: 1px dashed #a6842c;
+  border-bottom: 0;
   cursor: help;
 }
 
 .commento:hover {
   background: #ffe08a;
+}
+
+.numero-lettere-sorgente {
+  background: #fff3c4;
+  box-shadow: 0 0 0 1px #d5ad45 inset;
+  border-radius: 2px;
+}
+
+.numero-lettere-risultato {
+  color: #5f4b00;
+}
+
+.pagina .numero-lettere-sorgente,
+.corpo-pagina .numero-lettere-sorgente,
+.intestazione-stampa .numero-lettere-sorgente,
+.pie-stampa .numero-lettere-sorgente {
+  background: transparent;
+  box-shadow: none;
+  border-radius: 0;
+}
+
+.pagina .numero-lettere-risultato,
+.corpo-pagina .numero-lettere-risultato,
+.intestazione-stampa .numero-lettere-risultato,
+.pie-stampa .numero-lettere-risultato {
+  color: inherit;
 }

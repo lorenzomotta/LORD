@@ -28,18 +28,25 @@
 
 .tipo-tabulazione svg,
 .segno-tabulazione svg {
-  width: 10px;
-  height: 10px;
+  width: 12px;
+  height: 14px;
   overflow: visible;
   fill: none;
   stroke: currentColor;
-  stroke-width: 2;
+  stroke-width: 1.8;
+  stroke-linecap: square;
+  stroke-linejoin: miter;
 }
 
 .tipo-tabulazione svg circle,
 .segno-tabulazione svg circle {
   fill: currentColor;
   stroke: none;
+}
+
+.tipo-tabulazione:hover svg,
+.segno-tabulazione:hover svg {
+  color: #1f4d3a;
 }
 
 .righello-pista {
@@ -101,8 +108,8 @@
 .segno-tabulazione {
   position: absolute;
   bottom: 0;
-  width: 10px;
-  height: 11px;
+  width: 12px;
+  height: 14px;
   color: #1c1915;
   cursor: ew-resize;
 }

@@ -3,6 +3,7 @@
 // con i colori pronti, quelli usati di recente e "Altri colori…".
 
 import { messaggio, segnaModifica } from "./modifiche.js";
+import { celleTabellaSelezionate, cellaTabellaInModifica, impostaStileCella } from "./tabelle.js";
 
 const TEMA = ["#ffffff", "#000000", "#e7e6e6", "#44546a", "#4472c4", "#ed7d31", "#a5a5a5", "#ffc000", "#5b9bd5", "#70ad47"];
 const STANDARD = ["#c00000", "#ff0000", "#ffc000", "#ffff00", "#92d050", "#00b050", "#00b0f0", "#0070c0", "#002060", "#7030a0"];
@@ -118,6 +119,16 @@ function zonaCorrente() {
 }
 
 function applica(tipo, colore, dove) {
+  if ((tipo === "testo" || tipo === "sfondo") && !cellaTabellaInModifica()) {
+    const celle = celleTabellaSelezionate();
+    if (celle.length) {
+      const campo = tipo === "testo" ? "colore" : "sfondo";
+      if (colore) ricordaColore(tipo, colore);
+      celle.forEach((td) => impostaStileCella(td, campo, colore || ""));
+      salva();
+      return;
+    }
+  }
   if (TIPI[tipo].cella) {
     if (colore) ricordaColore(tipo, colore);
     document.dispatchEvent(new CustomEvent(TIPI[tipo].evento || "colore-cella", { detail: { campo: TIPI[tipo].cella, colore: colore || "" } }));

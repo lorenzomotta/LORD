@@ -1,6 +1,7 @@
 // Interlinea dei paragrafi: la usano la barra in alto e il menu del tasto destro.
 
 import { foglio } from "./editor.js";
+import { celleTabellaSelezionate, cellaTabellaInModifica, impostaStileCella } from "./tabelle.js";
 
 const FASCE = "#intestazione-foglio, #pie-foglio";
 const SCELTE = [1, 1.15, 1.5, 2];
@@ -8,13 +9,20 @@ const NON_TESTO = ["taglio-pagina", "blocco-tabella", "blocco-immagine", "blocco
 
 export function avviaInterlinea() {
   document.addEventListener("selectionchange", () => {
-    const valore = interlineaCorrente();
+    if (document.activeElement?.id === "interlinea") return;
+    const valore = interlineaEsattaCorrente();
     if (valore) document.getElementById("interlinea").value = valore;
   });
 }
 
 // Applica l'interlinea a tutti i paragrafi toccati dalla selezione (non solo al primo).
 export function applicaInterlinea(valore) {
+  const tdInEditazione = cellaTabellaInModifica();
+  const celle = tdInEditazione ? [tdInEditazione] : celleTabellaSelezionate();
+  if (celle.length) {
+    celle.forEach((td) => impostaStileCella(td, "interlinea", valore));
+    return;
+  }
   const selezione = window.getSelection();
   if (!selezione?.rangeCount) return;
   const fascia = elementoDi(selezione.anchorNode)?.closest(FASCE);
@@ -25,17 +33,32 @@ export function applicaInterlinea(valore) {
   paragrafiSelezionati(selezione.getRangeAt(0)).forEach((blocco) => impostaSu(blocco, valore));
 }
 
-// Il valore della tendina più vicino all'interlinea del paragrafo dove si trova il cursore.
+// La barra mostra il rapporto esatto, così anche i valori personalizzati restano visibili.
+export function interlineaEsattaCorrente() {
+  const rapporto = rapportoInterlineaCorrente();
+  return rapporto === null ? null : String(rapporto);
+}
+
+// Il menu contestuale mostra il valore preimpostato più vicino.
 export function interlineaCorrente() {
+  const rapporto = rapportoInterlineaCorrente();
+  if (rapporto === null) return null;
+  const vicina = SCELTE.reduce((meglio, scelta) => (Math.abs(scelta - rapporto) < Math.abs(meglio - rapporto) ? scelta : meglio));
+  return String(vicina);
+}
+
+function rapportoInterlineaCorrente() {
   const selezione = window.getSelection();
   const elemento = elementoDi(selezione?.anchorNode);
   if (!elemento || !(foglio.contains(elemento) || elemento.closest(FASCE))) return null;
   if (elemento.closest("td, input, textarea, select")) return null;
-  const stile = getComputedStyle(elemento.closest("p, div, h1, h2, h3, li") || elemento);
+  const blocco = elemento.closest("p, div, h1, h2, h3, li") || elemento;
+  const rapportoInline = Number(blocco.style.lineHeight);
+  if (blocco.style.lineHeight && Number.isFinite(rapportoInline) && rapportoInline > 0) return rapportoInline;
+  const stile = getComputedStyle(blocco);
   const font = parseFloat(stile.fontSize) || 16;
   const rapporto = stile.lineHeight === "normal" ? 1.15 : (parseFloat(stile.lineHeight) || font * 1.15) / font;
-  const vicina = SCELTE.reduce((meglio, scelta) => (Math.abs(scelta - rapporto) < Math.abs(meglio - rapporto) ? scelta : meglio));
-  return String(vicina);
+  return Math.round(rapporto * 10000) / 10000;
 }
 
 // Toglie anche le interlinee rimaste sulle parti interne (per esempio testo incollato),

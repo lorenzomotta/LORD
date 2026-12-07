@@ -47,7 +47,7 @@ function applicaFormatoVisivo() {
   radice.style.setProperty("--pagina-testo", `${Math.max(40, pagina.larghezza - pagina.margineSinistra - pagina.margineDestra)}mm`);
   document.dispatchEvent(new CustomEvent("formato-pagina"));
 }
-const HTML_INIZIALE = "<p><br></p>";
+const HTML_INIZIALE = "<p></p>";
 
 export function avviaDocumento() {
   document.getElementById("btn-nuovo").addEventListener("click", nuova);
@@ -235,6 +235,13 @@ function htmlSenzaStacchi() {
     td.classList.remove("selezionata", "cella-ancora", "angolo-selezione", "anteprima-riempi", "anteprima-sposta");
   });
   copia.querySelectorAll("[data-cursor-ref]").forEach((nodo) => nodo.removeAttribute("data-cursor-ref"));
+  copia.querySelectorAll(".segno-spazio").forEach((segno) => {
+    segno.replaceWith(document.createTextNode(segno.dataset.nbsp === "1" ? "\u00a0" : " "));
+  });
+  copia.querySelectorAll(".segno-a-capo").forEach((segno) => segno.remove());
+  copia.querySelectorAll(".formato-cursore-vuoto, .formato-riga-vuota").forEach((segnaposto) => {
+    segnaposto.replaceWith(document.createTextNode((segnaposto.textContent || "").replace(/\u200b/g, "")));
+  });
   return copia.innerHTML;
 }
 

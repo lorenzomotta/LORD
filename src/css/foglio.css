@@ -296,3 +296,93 @@ body.cursore-sposta-immagine * {
 .interruzione.evidenziato {
   outline: 2px solid #f0c36a;
 }
+
+/* Segni di struttura visuali, come Mostra tutto in Word. */
+body.mostra-struttura #foglio,
+body.mostra-struttura #intestazione-foglio,
+body.mostra-struttura #pie-foglio {
+  caret-color: #1c1915;
+}
+
+body.mostra-struttura #foglio .segno-spazio,
+body.mostra-struttura #intestazione-foglio .segno-spazio,
+body.mostra-struttura #pie-foglio .segno-spazio {
+  position: relative;
+  display: inline;
+  color: transparent;
+}
+
+body.mostra-struttura #foglio .segno-spazio::after,
+body.mostra-struttura #intestazione-foglio .segno-spazio::after,
+body.mostra-struttura #pie-foglio .segno-spazio::after {
+  content: "·";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -58%);
+  color: #918879;
+  font-size: 0.85em;
+  font-weight: 400;
+  pointer-events: none;
+}
+
+body.mostra-struttura #foglio .segno-spazio[data-nbsp="1"]::after,
+body.mostra-struttura #intestazione-foglio .segno-spazio[data-nbsp="1"]::after,
+body.mostra-struttura #pie-foglio .segno-spazio[data-nbsp="1"]::after {
+  content: "°";
+}
+
+body.mostra-struttura #foglio p::after,
+body.mostra-struttura #foglio h1::after,
+body.mostra-struttura #foglio h2::after,
+body.mostra-struttura #foglio h3::after,
+body.mostra-struttura #foglio h4::after,
+body.mostra-struttura #foglio li::after,
+body.mostra-struttura #foglio > div:not(.interruzione):not(.blocco-immagine):not(.blocco-tabella):not(.blocco-forma):not(.taglio-pagina)::after,
+body.mostra-struttura #intestazione-foglio p::after,
+body.mostra-struttura #intestazione-foglio div::after,
+body.mostra-struttura #pie-foglio p::after,
+body.mostra-struttura #pie-foglio div::after {
+  content: " ¶";
+  color: #918879;
+  font-weight: 400;
+}
+
+body.mostra-struttura #foglio .tabulazione,
+body.mostra-struttura #intestazione-foglio .tabulazione,
+body.mostra-struttura #pie-foglio .tabulazione {
+  position: relative;
+}
+
+body.mostra-struttura #foglio .tabulazione::before,
+body.mostra-struttura #intestazione-foglio .tabulazione::before,
+body.mostra-struttura #pie-foglio .tabulazione::before {
+  content: "→";
+  position: absolute;
+  left: 1px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #918879;
+  line-height: 1;
+  pointer-events: none;
+}
+
+body.mostra-struttura #foglio .segno-a-capo,
+body.mostra-struttura #intestazione-foglio .segno-a-capo,
+body.mostra-struttura #pie-foglio .segno-a-capo {
+  display: inline;
+  margin-left: 1px;
+  color: #918879;
+  font-size: 0.8em;
+  vertical-align: baseline;
+  pointer-events: none;
+}
+
+body.mostra-struttura #foglio .segno-a-capo::after,
+body.mostra-struttura #intestazione-foglio .segno-a-capo::after,
+body.mostra-struttura #pie-foglio .segno-a-capo::after {
+  content: "↵";
+  font-size: 10px;
+  line-height: 10px;
+  vertical-align: baseline;
+}

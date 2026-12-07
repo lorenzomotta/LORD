@@ -69,6 +69,9 @@
           <button id="btn-copia-formato" class="icona" type="button" title="Copia formato: un clic per usarlo una volta, doppio clic per usarlo più volte (Esc per finire)" aria-label="Copia formato">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.4 2.6a1 1 0 1 1 3 3l-4 4a.5.5 0 0 0 0 .7l1 1a2.4 2.4 0 0 1 0 3.4l-1 1a.5.5 0 0 1-.7 0L8.4 7.3a.5.5 0 0 1 0-.7l1-1a2.4 2.4 0 0 1 3.4 0l1 1a.5.5 0 0 0 .7 0z" /><path d="M9 8c-1.8 2.7-4 3.5-6.6 4a.5.5 0 0 0-.3.8l7.3 8.9a1 1 0 0 0 1.2.2C12.7 20.4 16 16.8 16 15" /><path d="m14.6 17.9-10.7-2.9" /></svg>
           </button>
+          <button id="btn-numero-lettere" class="icona" type="button" title="Scrivi in lettere il numero selezionato" aria-label="Numero in lettere">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><text x="2" y="14" font-size="8" fill="currentColor" stroke="none" font-family="Arial">123</text><path d="M3 18h11M16 15l3 3-3 3M19 18h3M16 5l3 3-3 3M19 8h3" /></svg>
+          </button>
         </div>
 
         <div class="gruppo">
@@ -90,18 +93,30 @@
             <option value="Segoe UI">Segoe UI</option>
             <option value="Courier New">Courier New</option>
           </select>
-          <select id="dimensione" title="Dimensione del carattere">
-            <option>10</option>
-            <option>11</option>
-            <option selected>12</option>
-            <option>14</option>
-            <option>16</option>
-            <option>18</option>
-            <option>20</option>
-            <option>24</option>
-            <option>28</option>
-            <option>36</option>
-          </select>
+          <div class="controllo-numerico" id="controllo-dimensione">
+            <div class="frecce-controllo-numerico" role="group" aria-label="Modifica dimensione del carattere">
+              <button type="button" data-variazione="1" aria-label="Aumenta dimensione del carattere" title="Aumenta dimensione">
+                <svg viewBox="0 0 12 8" aria-hidden="true"><path d="m1 6 5-5 5 5" /></svg>
+              </button>
+              <button type="button" data-variazione="-1" aria-label="Diminuisci dimensione del carattere" title="Diminuisci dimensione">
+                <svg viewBox="0 0 12 8" aria-hidden="true"><path d="m1 2 5 5 5-5" /></svg>
+              </button>
+            </div>
+            <input id="dimensione" type="number" min="1" step="0.5" required value="12" title="Dimensione del carattere in punti" aria-label="Dimensione del carattere in punti" />
+            <select id="dimensione-preimpostata" aria-label="Dimensioni preimpostate" title="Scegli una dimensione preimpostata">
+              <option value="" selected></option>
+              <option value="10">10</option>
+              <option value="11">11</option>
+              <option value="12">12</option>
+              <option value="14">14</option>
+              <option value="16">16</option>
+              <option value="18">18</option>
+              <option value="20">20</option>
+              <option value="24">24</option>
+              <option value="28">28</option>
+              <option value="36">36</option>
+            </select>
+          </div>
         </div>
 
         <div class="gruppo">
@@ -132,6 +147,9 @@
           <button class="icona" type="button" data-formato="justifyFull" title="Giustifica" aria-label="Giustifica">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18" /></svg>
           </button>
+          <button id="btn-struttura" class="icona" type="button" title="Mostra o nascondi i segni di struttura" aria-label="Mostra struttura" aria-pressed="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4v13a3 3 0 0 0 6 0V7" /><path d="M14 7H6v10" /><path d="M3 17h6M3 20h9" /></svg>
+          </button>
         </div>
 
         <div class="gruppo">
@@ -144,15 +162,25 @@
           <button id="btn-stili" class="icona" type="button" title="Stili: cambia l'aspetto di Paragrafo, Titolo, Titolo 2 e Titolo 3 in tutto il documento" aria-label="Stili">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 4v16M17 4v16M19 4H9.5a4.5 4.5 0 0 0 0 9H13" /></svg>
           </button>
-          <label class="scelta-con-icona" title="Interlinea">
+          <div class="controllo-numerico controllo-interlinea" id="controllo-interlinea" title="Interlinea">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l3-3 3 3M6 4v16M3 17l3 3 3-3M13 6h8M13 12h8M13 18h8" /></svg>
-            <select id="interlinea" aria-label="Interlinea">
+            <div class="frecce-controllo-numerico" role="group" aria-label="Modifica interlinea">
+              <button type="button" data-variazione="1" aria-label="Aumenta interlinea" title="Aumenta interlinea">
+                <svg viewBox="0 0 12 8" aria-hidden="true"><path d="m1 6 5-5 5 5" /></svg>
+              </button>
+              <button type="button" data-variazione="-1" aria-label="Diminuisci interlinea" title="Diminuisci interlinea">
+                <svg viewBox="0 0 12 8" aria-hidden="true"><path d="m1 2 5 5 5-5" /></svg>
+              </button>
+            </div>
+            <input id="interlinea" type="number" min="0.1" step="0.05" required value="1.15" aria-label="Interlinea" />
+            <select id="interlinea-preimpostata" aria-label="Interlinee preimpostate" title="Scegli un'interlinea preimpostata">
+              <option value="" selected></option>
               <option value="1">1</option>
-              <option value="1.15" selected>1,15</option>
+              <option value="1.15">1,15</option>
               <option value="1.5">1,5</option>
               <option value="2">2</option>
             </select>
-          </label>
+          </div>
           <label class="scelta-con-icona" title="Spazio dopo: lo spazio sotto il paragrafo, prima di quello successivo">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18M3 9h18M12 13v8M8.5 17.5 12 21l3.5-3.5" /></svg>
             <select id="spazio-dopo" aria-label="Spazio dopo">
@@ -184,12 +212,13 @@
           <button id="btn-immagine" class="icona" type="button" title="Immagine" aria-label="Immagine">
             <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2" /><circle cx="9" cy="9" r="2" /><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21" /></svg>
           </button>
-          <button id="btn-forme" class="icona" type="button" title="Forme: linea, freccia, rettangolo, cerchio, poligono" aria-label="Forme" aria-expanded="false" aria-controls="pannello-forme">
+          <button id="btn-forme" class="icona" type="button" title="Forme: linea, freccia, rettangolo, cerchio, poligono, fumetto" aria-label="Forme" aria-expanded="false" aria-controls="pannello-forme">
             <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="8" width="10" height="10" rx="1" /><circle cx="16" cy="9" r="4.5" /></svg>
           </button>
-          <button id="btn-riferimento" class="icona" type="button" title="Collega cella: mostra nel testo il valore di una cella" aria-label="Collega cella">
+          <button id="btn-riferimento" class="icona" type="button" title="Collega una cella o un calcolo, così il valore compare nel testo" aria-label="Collega cella o calcolo">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" /></svg>
           </button>
+          <button id="btn-calcolo-testo" class="icona" type="button" title="Inserisci un calcolo nel testo" aria-label="Calcolo nel testo">fx</button>
         </div>
 
         <div class="gruppo">
@@ -236,10 +265,45 @@
             </ul>
           </div>
         </div>
+        <button id="btn-assistente-formula" type="button" disabled title="Compila una funzione guidata">fx Aiuto formula</button>
         <button id="btn-totale" type="button" disabled title="Scrive nella cella la somma dei numeri che stanno sopra">Totale colonna</button>
         <button id="btn-unisci" type="button" disabled title="Unisce le celle selezionate in una sola. Resta il testo della prima in alto a sinistra">Unisci</button>
         <button id="btn-separa" type="button" disabled title="Divide di nuovo una cella unita">Separa</button>
         <span id="etichetta-cella">Nessuna cella selezionata</span>
+      </div>
+
+      <div id="modale-assistente-formula" class="modale-assistente-formula" hidden role="dialog" aria-modal="true" aria-labelledby="titolo-assistente-formula" aria-describedby="spiega-assistente-formula">
+        <section class="finestra-assistente-formula">
+          <div class="intestazione-assistente-formula">
+            <div>
+              <h2 id="titolo-assistente-formula">Aiuto formula</h2>
+              <p id="spiega-assistente-formula">Scegli una funzione e compila gli argomenti. La formula verrà inserita nella cella selezionata.</p>
+            </div>
+            <button type="button" data-chiudi-assistente-formula aria-label="Chiudi aiuto formula">×</button>
+          </div>
+          <label class="campo-assistente-formula" for="assistente-formula-funzione">Funzione
+            <select id="assistente-formula-funzione" data-assistente-ruolo="funzione">
+              <option value="SOMMA">SOMMA</option>
+              <option value="MEDIA">MEDIA</option>
+              <option value="MIN">MIN</option>
+              <option value="MAX">MAX</option>
+              <option value="CONTA">CONTA</option>
+              <option value="ARROTONDA">ARROTONDA</option>
+              <option value="SE">SE</option>
+              <option value="CALCOLA">CALCOLA</option>
+            </select>
+          </label>
+          <p id="assistente-formula-descrizione" class="assistente-formula-descrizione" data-assistente-ruolo="descrizione"></p>
+          <div id="assistente-formula-argomenti" class="assistente-formula-argomenti" data-assistente-ruolo="argomenti"></div>
+          <div class="anteprima-assistente-formula">
+            <span>Anteprima</span>
+            <code id="assistente-formula-anteprima" data-assistente-ruolo="anteprima"></code>
+          </div>
+          <div class="azioni-assistente-formula">
+            <button type="button" data-chiudi-assistente-formula>Annulla</button>
+            <button id="inserisci-assistente-formula" class="primario" type="button" data-assistente-ruolo="inserisci">Inserisci nella cella</button>
+          </div>
+        </section>
       </div>
 
       <details class="aiuto">
@@ -247,7 +311,7 @@
         <ul>
           <li>Mentre scrivi vedi le pagine una sotto l’altra, con uno stacco in mezzo. Il tasto destro sul testo apre grassetto, carattere, colori, allineamento e <strong>Commento</strong>. Il tasto destro sul bordo della pagina (la fascia bianca intorno al testo) apre formato, larghezza, altezza e margini.</li>
           <li>In cima a ogni pagina c’è l’<strong>intestazione</strong>, in fondo il <strong>piè di pagina</strong>. Quello che scrivi lì si ripete su tutte le pagine, in anteprima e in Word. Se il testo non entra, allarga quel margine. <strong>Dal bordo alto</strong>, nel menu Pagina, dice quanti millimetri lasciare tra il bordo alto della pagina e l’intestazione.</li>
-          <li>In una cella puoi scrivere testo, numeri oppure una formula: <code>=SOMMA(A1:A4)</code>, <code>=A1+B1</code>, <code>=MEDIA(A1:A4)</code>. Con <code>=SE(A1&gt;10;&quot;alto&quot;;&quot;basso&quot;)</code> la cella scrive il primo risultato se la condizione è vera, altrimenti il secondo. I confronti sono <code>&gt;</code> <code>&lt;</code> <code>&gt;=</code> <code>&lt;=</code> <code>=</code> <code>&lt;&gt;</code>. Il pulsante <strong>Formule</strong>, sulla riga della formula, mostra l’elenco: clicca un esempio per metterlo nella cella.</li>
+          <li>In una cella puoi scrivere testo, numeri oppure una formula: <code>=SOMMA(A1:A4)</code>, <code>=A1+B1</code>, <code>=MEDIA(A1:A4)</code>. Con <code>=SE(A1&gt;10;&quot;alto&quot;;&quot;basso&quot;)</code> la cella scrive il primo risultato se la condizione è vera, altrimenti il secondo. I confronti sono <code>&gt;</code> <code>&lt;</code> <code>&gt;=</code> <code>&lt;=</code> <code>=</code> <code>&lt;&gt;</code>. Il pulsante <strong>Formule</strong> mostra esempi; <strong>fx Aiuto formula</strong> ti guida nella scelta e nella compilazione. In ogni argomento puoi premere <strong>fx</strong> per aprire un altro aiuto e comporre una funzione annidata.</li>
           <li>Il pulsante <strong>Stili…</strong> cambia l’aspetto di Paragrafo, Titolo, Titolo 2 e Titolo 3 in tutto il documento: carattere, dimensione, colore, allineamento, interlinea e spazi. Con <strong>Nuovo stile…</strong> ne crei di tuoi (per esempio “Nota” o “Citazione”), che poi trovi nella tendina Paragrafo. Gli stili si salvano con la relazione e in Word diventano stili veri.</li>
           <li>Il tasto destro sul quadrato in alto a sinistra della tabella, dove si incontrano lettere e numeri, apre codice, titolo, bordi, posizione nel foglio, riga totali ed elimina.</li>
           <li><strong>Riga totali</strong> chiede quali colonne sommare e resta sempre in fondo.</li>
@@ -256,9 +320,9 @@
           <li>Trascina il mouse sulle celle per selezionarle insieme e formattarle tutte. <strong>Unisci</strong> le fa diventare una sola (resta il testo di quella in alto a sinistra). <strong>Separa</strong> le divide di nuovo.</li>
           <li>Il <strong>quadratino</strong> in basso a destra della selezione riempie le celle vicine: trascinalo in giù o di lato. Le formule si adattano (=A1 diventa =A2) e due numeri in fila continuano la serie (1, 2 → 3, 4…). Trascinando il <strong>bordo</strong> della selezione sposti il contenuto altrove. Esc annulla.</li>
           <li>I decimali usano la virgola: <code>1,5</code>. Per unire più parti usa il punto e virgola: <code>=SOMMA(A1:A3;10)</code>.</li>
-          <li>Ogni tabella ha un codice unico, per esempio <code>Tabella1</code>. Nel testo scrivi <code>=Tabella1.C2</code> e poi uno spazio: il valore resta collegato. Più comodo: clicca nel testo, premi <strong>Collega cella</strong> e poi clicca la cella nella tabella.</li>
+          <li>Ogni tabella ha un codice unico, per esempio <code>Tabella1</code>. Nel testo scrivi <code>=Tabella1.C2</code> e poi uno spazio: il valore resta collegato. Più comodo: clicca nel testo, premi <strong>Collega cella</strong> e poi clicca la cella nella tabella. Con <strong>fx</strong> inserisci anche un calcolo nel testo, per esempio <code>(3,20+2,50)/2</code>: vedrai l’espressione e il risultato aggiornato. Per riutilizzare solo il risultato altrove, premi <strong>Collega cella</strong> e clicca sul calcolo.</li>
           <li>Le immagini si inseriscono col pulsante oppure con <strong>Ctrl+V</strong>. Un clic sulla foto mostra i quadratini: trascinali per cambiare larghezza o altezza. La foto si sposta trascinandola. Il tasto destro apre la barra: misure, posizione, davanti e dietro.</li>
-          <li>Il pulsante <strong>Forme</strong> inserisce una linea, una freccia, un rettangolo, un rettangolo con gli angoli tondi, un cerchio, un’ellisse o un poligono. Il poligono parte con 5 lati: nella barra, <strong>Lati</strong> dice quanti ne vuoi, da 3 a 24. Un clic mostra un pallino su ogni vertice e puoi trascinarlo dove vuoi. Se cambi il numero di lati, torna una forma regolare. La forma sta sopra al testo, alle tabelle e ai margini: trascinala in qualsiasi punto del foglio. Il tasto destro sulla forma apre la barra: bordo, sfondo, spessore, linea, gradi, ordine ed elimina. In <strong>Linea</strong> scegli continua, trattini o punti: stretti, medi e larghi cambiano lo spazio. Nel menu <strong>Ordine</strong> trovi <strong>Porta sopra</strong>, <strong>Porta sotto</strong>, <strong>Sopra a tutto</strong> e <strong>Sotto a tutto</strong>. <strong>Sotto a tutto</strong> mette la forma dietro al testo: il colore resta pieno e il testo, la tabella o la foto ci stanno sopra, come un buco nel colore, anche senza trasparenza. Per riprenderla clicca il colore, anche dove c’è scritto sopra: si seleziona e la puoi spostare. La tabella e la foto restano cliccabili. Su rettangolo, angoli tondi, cerchio ed ellisse la levetta <strong>Trasparenza</strong> lascia il colore, ma fa vedere il testo sotto: più la sposti a destra, più si vede. Un clic mostra i quadratini: a destra e a sinistra allungano la forma e l’altro lato resta fermo, in basso cambia l’altezza, l’angolo ingrandisce tutto. I tre pallini ruotano. Quello sopra gira la forma sul posto. Quello alla fine gira la forma e l’inizio resta fermo; quello all’inizio gira e la fine resta ferma. Con Maiusc i gradi vanno di 15 in 15, oppure scrivi i gradi nella barra (90 è un quarto di giro). Con Maiusc i gradi vanno di 15 in 15. <strong>Elimina</strong> la toglie.</li>
+          <li>Il pulsante <strong>Forme</strong> inserisce una linea, una freccia, un rettangolo, un rettangolo con gli angoli tondi, un cerchio, un’ellisse, un poligono o un fumetto. Nel fumetto clicca al centro e scrivi: le parole restano nel disegno, anche in Word. Il poligono parte con 5 lati: nella barra, <strong>Lati</strong> dice quanti ne vuoi, da 3 a 24. Un clic mostra un pallino su ogni vertice e puoi trascinarlo dove vuoi. Se cambi il numero di lati, torna una forma regolare. La forma sta sopra al testo, alle tabelle e ai margini: trascinala in qualsiasi punto del foglio. Il tasto destro sulla forma apre la barra: bordo, sfondo, spessore, linea, gradi, ordine ed elimina. In <strong>Linea</strong> scegli continua, trattini o punti: stretti, medi e larghi cambiano lo spazio. Nel menu <strong>Ordine</strong> trovi <strong>Porta sopra</strong>, <strong>Porta sotto</strong>, <strong>Sopra a tutto</strong> e <strong>Sotto a tutto</strong>. <strong>Sotto a tutto</strong> mette la forma dietro al testo: il colore resta pieno e il testo, la tabella o la foto ci stanno sopra, come un buco nel colore, anche senza trasparenza. Per riprenderla clicca il colore, anche dove c’è scritto sopra: si seleziona e la puoi spostare. La tabella e la foto restano cliccabili. Su rettangolo, angoli tondi, cerchio, ellisse e fumetto la levetta <strong>Trasparenza</strong> lascia il colore, ma fa vedere il testo sotto: più la sposti a destra, più si vede. Un clic mostra i quadratini: a destra e a sinistra allungano la forma e l’altro lato resta fermo, in basso cambia l’altezza, l’angolo ingrandisce tutto. I tre pallini ruotano. Quello sopra gira la forma sul posto. Quello alla fine gira la forma e l’inizio resta fermo; quello all’inizio gira e la fine resta ferma. Con Maiusc i gradi vanno di 15 in 15, oppure scrivi i gradi nella barra (90 è un quarto di giro). Con Maiusc i gradi vanno di 15 in 15. <strong>Elimina</strong> la toglie.</li>
           <li>Le prime icone della barra sono <strong>Taglia</strong>, <strong>Copia</strong>, <strong>Incolla</strong> e <strong>Copia formato</strong> (il pennello): metti il cursore sul testo che ti piace, premi il pennello e seleziona il testo da cambiare. Doppio clic sul pennello per usarlo più volte, <strong>Esc</strong> per finire.</li>
           <li><strong>Righello e tabulazioni</strong>: il tasto <strong>Tab</strong> salta al prossimo punto del righello. Scegli il tipo col quadratino a sinistra del righello (a sinistra, al centro, a destra, decimale), poi clicca sul righello per mettere la tabulazione nel paragrafo dove sta il cursore. Trascinala per spostarla, trascinala fuori dal righello per toglierla. I <strong>rientri</strong> si trascinano: triangolo in alto per la prima riga, triangolo in basso per l’inizio delle altre righe, quadratino per spostare tutto il paragrafo, triangolo a destra per la fine del paragrafo. A sinistra della pagina c’è il <strong>righello verticale</strong>: lo zero è il margine alto e i numeri sono i centimetri. Trascina la <strong>lineetta verde</strong> sul confine tra grigio e bianco: in alto cambi i margini sinistro e destro, a sinistra i margini alto e basso. Esc annulla.</li>
           <li><strong>Salva</strong> tiene il lavoro modificabile. <strong>Esporta DOCX</strong> crea il file Word.</li>
@@ -280,7 +344,7 @@
           <div id="intestazione-foglio" class="fascia-foglio fascia-intestazione vuota" contenteditable="true" spellcheck="true" data-vuoto="Intestazione" aria-label="Intestazione"></div>
           <div id="pie-foglio" class="fascia-foglio fascia-pie vuota" contenteditable="true" spellcheck="true" data-vuoto="Piè di pagina" aria-label="Piè di pagina"></div>
         <article id="foglio" class="foglio testo-relazione" contenteditable="true" spellcheck="true" aria-label="Foglio della relazione">
-          <p><br></p>
+          <p></p>
         </article>
         <div id="strato-forme" class="strato-forme" aria-hidden="true"></div>
         </div>
@@ -428,7 +492,7 @@
     </div>
 
     <div id="avviso-collega" class="avviso-collega" hidden>
-      <span>Clicca la cella da mostrare nel testo</span>
+      <span>Clicca la cella o il calcolo da mostrare nel testo</span>
       <button id="collega-a-mano" type="button">Scrivi a mano…</button>
       <button id="collega-annulla" type="button">Annulla (Esc)</button>
     </div>
@@ -677,6 +741,7 @@
       <button type="button" data-forma="cerchio"><svg viewBox="0 0 24 16" aria-hidden="true"><circle class="pieno" cx="12" cy="8" r="6" /></svg>Cerchio</button>
       <button type="button" data-forma="ellisse"><svg viewBox="0 0 24 16" aria-hidden="true"><ellipse class="pieno" cx="12" cy="8" rx="10" ry="6" /></svg>Ellisse</button>
       <button type="button" data-forma="poligono"><svg viewBox="0 0 24 16" aria-hidden="true"><polygon class="pieno" points="12,1 22,6 18,15 6,15 2,6" /></svg>Poligono</button>
+      <button type="button" data-forma="fumetto"><svg viewBox="0 0 24 16" aria-hidden="true"><path class="pieno" d="M4 2h14a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H10l-3 3v-3H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z" /></svg>Fumetto</button>
     </div>
 
     <div id="anteprima" class="anteprima nascosta"></div>

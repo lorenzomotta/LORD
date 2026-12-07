@@ -64,3 +64,158 @@
   color: #fffdf8;
   border-color: #1f4d3a;
 }
+
+.modale-assistente-formula {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(28, 25, 21, 0.45);
+}
+
+.modale-assistente-formula[hidden] {
+  display: none;
+}
+
+.finestra-assistente-formula {
+  width: min(520px, 100%);
+  max-height: calc(100vh - 32px);
+  overflow: auto;
+  padding: 18px;
+  border: 1px solid #d5cec0;
+  border-radius: 12px;
+  background: #fffdf8;
+  box-shadow: 0 16px 40px rgba(40, 32, 18, 0.25);
+  color: #1c1915;
+}
+
+.intestazione-assistente-formula {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.intestazione-assistente-formula h2 {
+  margin: 0 0 4px;
+  font-size: 18px;
+}
+
+.intestazione-assistente-formula p,
+.assistente-formula-descrizione {
+  margin: 0;
+  color: #6d655b;
+  font-size: 13px;
+}
+
+.intestazione-assistente-formula button {
+  flex: none;
+  padding: 2px 8px;
+  border: 1px solid #d5cec0;
+  border-radius: 6px;
+  background: white;
+  font-size: 20px;
+}
+
+.campo-assistente-formula {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-bottom: 12px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.campo-assistente-formula select,
+.campo-assistente-formula input {
+  width: 100%;
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid #d5cec0;
+  border-radius: 6px;
+  background: white;
+  color: #1c1915;
+  font: inherit;
+}
+
+.assistente-formula-descrizione {
+  margin: -4px 0 12px;
+}
+
+.assistente-formula-argomenti {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: 0 12px;
+}
+
+.argomento-assistente-formula {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.argomento-assistente-formula .campo-assistente-formula {
+  flex: 1;
+  min-width: 0;
+}
+
+.argomento-assistente-formula > button {
+  flex: none;
+  margin-top: 21px;
+  padding: 7px 8px;
+  border: 1px solid #d5cec0;
+  border-radius: 6px;
+  background: white;
+  color: #1f4d3a;
+  font-weight: 700;
+}
+
+.assistente-formula-argomenti .campo-assistente-formula span {
+  color: #6d655b;
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.anteprima-assistente-formula {
+  display: grid;
+  gap: 5px;
+  margin-top: 4px;
+  padding: 10px;
+  border-radius: 6px;
+  background: #f3f0e9;
+  font-size: 12px;
+}
+
+.anteprima-assistente-formula code {
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+
+.azioni-assistente-formula {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.azioni-assistente-formula button {
+  padding: 8px 12px;
+  border: 1px solid #d5cec0;
+  border-radius: 8px;
+  background: white;
+}
+
+.azioni-assistente-formula .primario {
+  border-color: #1f4d3a;
+  background: #1f4d3a;
+  color: white;
+}
+
+.azioni-assistente-formula .primario:disabled {
+  border-color: #aaa399;
+  background: #aaa399;
+  cursor: not-allowed;
+}

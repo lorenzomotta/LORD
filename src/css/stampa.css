@@ -20,6 +20,12 @@
     display: none;
   }
 
+  body.in-stampa .barra-formula,
+  body.in-stampa .pannello-formule,
+  body.in-stampa .modale-assistente-formula {
+    display: none !important;
+  }
+
   body.in-stampa .pila-pagine {
     zoom: 1 !important;
     overflow: visible;
@@ -32,6 +38,22 @@
     break-after: page;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
+  }
+
+  body.in-stampa .commento,
+  body.in-stampa .numero-lettere-sorgente {
+    background: transparent !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+  }
+
+  body.in-stampa .numero-lettere-risultato {
+    color: inherit !important;
+  }
+
+  body.in-stampa .calcolo-testo {
+    border: 0;
+    background: transparent !important;
   }
 
   body.in-stampa .pagina:last-child {

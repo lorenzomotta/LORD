@@ -1,6 +1,8 @@
 .blocco-tabella {
   position: relative;
   margin: 10pt 0 14pt;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 
 .blocco-tabella table,
@@ -229,6 +231,10 @@ body.cursore-sposta * {
   text-align: right;
 }
 
+.blocco-tabella td.allinea-giustifica {
+  text-align: justify;
+}
+
 .misura-tabella {
   position: relative;
   max-width: 100%;
@@ -281,14 +287,12 @@ body.cursore-sposta * {
   cursor: ns-resize;
 }
 
-.misura-tabella.posto-centro,
-.cornice-tabella.posto-centro {
+.blocco-tabella.posto-centro {
   margin-left: auto;
   margin-right: auto;
 }
 
-.misura-tabella.posto-destra,
-.cornice-tabella.posto-destra {
+.blocco-tabella.posto-destra {
   margin-left: auto;
   margin-right: 0;
 }
@@ -315,4 +319,20 @@ body.cursore-sposta * {
 .tabella-attiva {
   outline: 1px solid #1f4d3a;
   outline-offset: 4px;
+}
+
+.blocco-tabella td.cella-in-modifica {
+  cursor: text;
+  user-select: text;
+  outline: 2px solid #1f4d3a;
+  outline-offset: -2px;
+  background: #fff;
+  caret-color: #1f4d3a;
+}
+
+.dopo-tabella {
+  min-height: 14pt;
+  margin: 0 0 8pt;
+  outline: none;
+  cursor: text;
 }

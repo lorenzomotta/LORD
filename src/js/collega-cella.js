@@ -2,7 +2,7 @@
 
 import { foglio, salvaCursore } from "./editor.js";
 import { avvisa } from "./finestre.js";
-import { collegaCellaAlCursore, inserisciDaFinestra } from "./riferimenti.js";
+import { collegaCalcoloAlCursore, collegaCellaAlCursore, inserisciDaFinestra } from "./riferimenti.js";
 
 let cursoreTesto = null;
 let attivo = false;
@@ -28,8 +28,10 @@ export function avviaCollegaCella() {
 }
 
 function iniziaCollegaCella(cursore) {
-  if (!document.querySelector("#foglio .blocco-tabella")) {
-    avvisa("Prima inserisci una tabella.");
+  const tabelle = document.querySelectorAll("#foglio .blocco-tabella");
+  const calcoli = document.querySelectorAll("#foglio .calcolo-testo[data-calcolo-id]");
+  if (!tabelle.length && !calcoli.length) {
+    avvisa("Prima inserisci una tabella o un campo formula.");
     return;
   }
   if (!cursoreNelTesto(cursore)) {
@@ -38,6 +40,7 @@ function iniziaCollegaCella(cursore) {
   }
   cursoreTesto = cursore;
   attivo = true;
+  document.getElementById("collega-a-mano").hidden = !tabelle.length;
   document.body.classList.add("scegli-cella-collega");
   document.getElementById("avviso-collega").hidden = false;
 }
@@ -47,24 +50,33 @@ function cursoreNelTesto(cursore) {
   const nodo = cursore.startContainer;
   const elemento = nodo.nodeType === Node.ELEMENT_NODE ? nodo : nodo.parentElement;
   if (!elemento || !foglio.contains(elemento)) return false;
-  return !elemento.closest(".blocco-tabella, .blocco-immagine, .blocco-forma, .riferimento");
+  return !elemento.closest(".blocco-tabella, .blocco-immagine, .blocco-forma, .calcolo-testo, .riferimento");
 }
 
 function sceltaConMouse(evento) {
   if (!attivo || evento.button !== 0) return;
   if (evento.target.closest("#avviso-collega")) return;
   const td = evento.target.closest("td[data-cella]");
-  if (!td || !foglio.contains(td)) {
+  const calcolo = evento.target.closest(".calcolo-testo[data-calcolo-id]");
+  if ((!td && !calcolo) || !foglio.contains(td || calcolo)) {
     chiudi();
     return;
   }
   evento.preventDefault();
   evento.stopPropagation();
-  const id = td.closest(".blocco-tabella")?.dataset.id;
   const cursore = cursoreTesto;
   chiudi();
-  if (!id || !document.contains(cursore.startContainer)) {
+  if (!cursore || !document.contains(cursore.startContainer)) {
     avvisa("Il punto nel testo non c’è più. Clicca di nuovo nel testo e riprova.");
+    return;
+  }
+  if (calcolo) {
+    collegaCalcoloAlCursore(cursore, calcolo.dataset.calcoloId);
+    return;
+  }
+  const id = td.closest(".blocco-tabella")?.dataset.id;
+  if (!id) {
+    avvisa("Non riesco a trovare la tabella di questa cella.");
     return;
   }
   collegaCellaAlCursore(cursore, id, td.dataset.cella);
@@ -73,6 +85,7 @@ function sceltaConMouse(evento) {
 function chiudi() {
   attivo = false;
   cursoreTesto = null;
+  document.getElementById("collega-a-mano").hidden = false;
   document.body.classList.remove("scegli-cella-collega");
   document.getElementById("avviso-collega").hidden = true;
 }

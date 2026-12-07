@@ -28,6 +28,7 @@ const TIPI = {
   cerchio: { nome: "Cerchio", w: 120, h: 120, chiusa: true },
   ellisse: { nome: "Ellisse", w: 180, h: 110, chiusa: true },
   poligono: { nome: "Poligono", w: 160, h: 160, chiusa: true },
+  fumetto: { nome: "Fumetto", w: 200, h: 140, chiusa: true },
 };
 
 export function avviaForme() {
@@ -55,6 +56,11 @@ export function avviaForme() {
 
   const strato = stratoForme();
   strato.addEventListener("mousedown", (evento) => {
+    const scritto = evento.target.closest(".blocco-forma .testo-fumetto");
+    if (scritto && evento.button === 0) {
+      scegli(scritto.closest(".blocco-forma"));
+      return;
+    }
     const nodo = evento.target.closest(".blocco-forma [data-nodo-forma]");
     if (nodo) {
       iniziaNodo(evento, nodo);
@@ -82,6 +88,22 @@ export function avviaForme() {
     apriBarra(figura);
   });
 
+  strato.addEventListener("paste", (evento) => {
+    const campo = evento.target.closest(".testo-fumetto");
+    if (!campo) return;
+    evento.preventDefault();
+    const testo = evento.clipboardData?.getData("text/plain") || "";
+    const selezione = window.getSelection();
+    if (!selezione?.rangeCount || !campo.contains(selezione.anchorNode)) return;
+    const range = selezione.getRangeAt(0);
+    range.deleteContents();
+    range.insertNode(document.createTextNode(testo));
+    range.collapse(false);
+    segnaVuoto(campo);
+    aggiornaEco(campo.closest(".blocco-forma"));
+    segnaModifica();
+  });
+
   strato.addEventListener("click", (evento) => {
     const elimina = evento.target.closest(".blocco-forma [data-azione='elimina-forma']");
     if (!elimina) return;
@@ -103,7 +125,12 @@ export function avviaForme() {
       return;
     } else if (evento.target.classList.contains("campo-sfondo")) figura.dataset.riempimento = evento.target.value;
     else if (evento.target.classList.contains("campo-trasparenza")) figura.dataset.trasparenza = evento.target.value;
-    else return;
+    else if (evento.target.classList.contains("testo-fumetto")) {
+      segnaVuoto(evento.target);
+      aggiornaEco(figura);
+      segnaModifica();
+      return;
+    } else return;
     applicaDisegno(figura);
     segnaModifica();
   });
@@ -213,6 +240,7 @@ function stratoForme() {
 // Disegna la forma in un PNG. Word non conosce il disegno, quindi riceve un'immagine.
 export function pngForma(figura) {
   const dati = leggiForma(figura);
+  const parole = leggiTestoFumetto(figura);
   const svg = document.createElementNS(NS, "svg");
   disegna(svg, dati);
   const xml = new XMLSerializer().serializeToString(svg);
@@ -224,7 +252,9 @@ export function pngForma(figura) {
       const tela = document.createElement("canvas");
       tela.width = Math.max(1, Math.round(dati.larghezza * scala));
       tela.height = Math.max(1, Math.round(dati.altezza * scala));
-      tela.getContext("2d").drawImage(img, 0, 0, tela.width, tela.height);
+      const ctx = tela.getContext("2d");
+      ctx.drawImage(img, 0, 0, tela.width, tela.height);
+      if (dati.tipo === "fumetto" && parole.trim()) disegnaTestoFumetto(ctx, parole, dati, scala);
       tela.toBlob(async (blob) => {
         if (!blob) {
           reject(new Error("png"));
@@ -458,8 +488,8 @@ function leggiForma(figura) {
   const tipo = TIPI[figura.dataset.tipo] ? figura.dataset.tipo : "rettangolo";
   const base = TIPI[tipo];
   const massimo = tipo === "poligono" ? 1600 : 640;
-  const larghezza = limita(figura.dataset.larghezza, base.w, 24, massimo);
-  let altezza = limita(figura.dataset.altezza, base.h, tipo === "linea" || tipo === "freccia" ? 18 : 24, massimo);
+  const larghezza = limita(figura.dataset.larghezza, base.w, minimoLarghezza(tipo), massimo);
+  let altezza = limita(figura.dataset.altezza, base.h, minimoAltezza(tipo), massimo);
   if (tipo === "cerchio") altezza = larghezza;
   const lati = tipo === "poligono" ? limita(figura.dataset.lati, 5, 3, 24) : 0;
   const nodi = tipo === "poligono" ? leggiNodi(figura, larghezza, altezza, lati) : [];
@@ -504,6 +534,7 @@ function applicaDisegno(figura) {
   const svg = cornice.querySelector("svg");
   if (svg) disegna(svg, dati);
   sistemaNodiVisibili(figura, dati);
+  sistemaTestoFumetto(figura, dati);
   aggiornaEco(figura);
 }
 
@@ -685,7 +716,15 @@ function aggiornaEco(figura) {
   eco.style.width = cornice?.style.width || "";
   eco.style.height = cornice?.style.height || "";
   eco.style.transform = cornice?.style.transform || "";
-  if (svg) eco.replaceChildren(svg.cloneNode(true));
+  eco.replaceChildren();
+  if (svg) eco.append(svg.cloneNode(true));
+  const scritto = cornice?.querySelector(".testo-fumetto");
+  if (scritto) {
+    const copia = scritto.cloneNode(true);
+    copia.contentEditable = "false";
+    copia.classList.remove("vuoto");
+    eco.append(copia);
+  }
 }
 
 function formaDietroLibera(x, y) {
@@ -861,8 +900,8 @@ function iniziaRidimensiona(evento, presa) {
       altezza = lato;
     }
     const massimo = partenza.tipo === "poligono" ? 1600 : 640;
-    const minimoAlto = partenza.tipo === "linea" || partenza.tipo === "freccia" ? 18 : 24;
-    larghezza = limita(larghezza, partenza.larghezza, 24, massimo);
+    const minimoAlto = minimoAltezza(partenza.tipo);
+    larghezza = limita(larghezza, partenza.larghezza, minimoLarghezza(partenza.tipo), massimo);
     altezza = limita(altezza, partenza.altezza, minimoAlto, massimo);
     if (partenza.tipo === "cerchio") altezza = larghezza;
     figura.dataset.larghezza = String(larghezza);
@@ -895,6 +934,131 @@ function iniziaRidimensiona(evento, presa) {
   document.addEventListener("mouseup", fine);
 }
 
+function misureFumetto(w, h) {
+  const corpo = Math.min(h - 20, Math.max(40, Math.round(h * 0.72)));
+  const margine = 14;
+  return {
+    corpo,
+    testo: {
+      x: margine,
+      y: 12,
+      w: Math.max(24, w - margine * 2),
+      h: Math.max(20, corpo - 22),
+    },
+  };
+}
+
+function sentieroFumetto(w, h, pad) {
+  const { corpo } = misureFumetto(w, h);
+  const r = Math.min(18, (w - pad * 2) / 5, (corpo - pad) / 3);
+  const sx = pad;
+  const sy = pad;
+  const dx = w - pad;
+  const dy = Math.max(sy + r * 2 + 8, corpo);
+  const base = Math.min(26, (dx - sx) * 0.18);
+  const puntaX = Math.min(dx - r - base, sx + r + base + 10);
+  const attaccoDestra = Math.min(dx - r, puntaX + base);
+  const attaccoSinistra = Math.max(sx + r, puntaX - base * 0.15);
+  const codaY = h - pad;
+  return [
+    `M ${sx + r} ${sy}`,
+    `H ${dx - r}`,
+    `Q ${dx} ${sy} ${dx} ${sy + r}`,
+    `V ${dy - r}`,
+    `Q ${dx} ${dy} ${dx - r} ${dy}`,
+    `H ${attaccoDestra}`,
+    `L ${puntaX} ${codaY}`,
+    `L ${attaccoSinistra} ${dy}`,
+    `H ${sx + r}`,
+    `Q ${sx} ${dy} ${sx} ${dy - r}`,
+    `V ${sy + r}`,
+    `Q ${sx} ${sy} ${sx + r} ${sy}`,
+    `Z`,
+  ].join(" ");
+}
+
+function sistemaTestoFumetto(figura, dati) {
+  const cornice = figura.querySelector(".cornice-forma");
+  if (!cornice) return;
+  let scritto = cornice.querySelector(".testo-fumetto");
+  if (dati.tipo !== "fumetto") {
+    scritto?.remove();
+    return;
+  }
+  if (!scritto) {
+    scritto = document.createElement("div");
+    scritto.className = "testo-fumetto";
+    scritto.contentEditable = "true";
+    scritto.spellcheck = true;
+    scritto.setAttribute("role", "textbox");
+    scritto.dataset.placeholder = "Scrivi qui";
+    cornice.append(scritto);
+  }
+  const box = misureFumetto(dati.larghezza, dati.altezza).testo;
+  scritto.style.left = `${box.x}px`;
+  scritto.style.top = `${box.y}px`;
+  scritto.style.width = `${box.w}px`;
+  scritto.style.height = `${box.h}px`;
+  scritto.style.color = coloreLeggibile(dati.riempimento);
+  segnaVuoto(scritto);
+}
+
+function segnaVuoto(scritto) {
+  const vuoto = !(scritto.textContent || "").replace(/\u200b/g, "").trim();
+  scritto.classList.toggle("vuoto", vuoto);
+}
+
+function leggiTestoFumetto(figura) {
+  const scritto = figura.querySelector(".testo-fumetto");
+  if (!scritto) return "";
+  return (scritto.innerText || "").replace(/\u00a0/g, " ").replace(/\n+$/g, "");
+}
+
+function coloreLeggibile(riempimento) {
+  if (!riempimento || riempimento === "nessuno") return "#1c1915";
+  const n = Number.parseInt(riempimento.slice(1), 16);
+  if (!Number.isFinite(n)) return "#1c1915";
+  const rosso = (n >> 16) & 255;
+  const verde = (n >> 8) & 255;
+  const blu = n & 255;
+  const luce = (rosso * 299 + verde * 587 + blu * 114) / 1000;
+  return luce > 150 ? "#1c1915" : "#fffdf8";
+}
+
+function disegnaTestoFumetto(ctx, testo, dati, scala) {
+  const box = misureFumetto(dati.larghezza, dati.altezza).testo;
+  const size = 13 * scala;
+  ctx.fillStyle = coloreLeggibile(dati.riempimento);
+  ctx.font = `${size}px Calibri, "Segoe UI", sans-serif`;
+  ctx.textBaseline = "top";
+  const max = box.w * scala;
+  const righe = [];
+  testo.replace(/\r/g, "").split("\n").forEach((paragrafo) => {
+    const parole = paragrafo.split(/\s+/).filter(Boolean);
+    if (!parole.length) {
+      righe.push("");
+      return;
+    }
+    let riga = "";
+    parole.forEach((parola) => {
+      const prova = riga ? `${riga} ${parola}` : parola;
+      if (riga && ctx.measureText(prova).width > max) {
+        righe.push(riga);
+        riga = parola;
+      } else riga = prova;
+    });
+    righe.push(riga);
+  });
+  const interlinea = size * 1.25;
+  let y = box.y * scala;
+  const limite = (box.y + box.h) * scala;
+  righe.forEach((riga) => {
+    if (y + size > limite + 1) return;
+    ctx.fillText(riga, box.x * scala, y, max);
+    y += interlinea;
+  });
+}
+
 function disegna(svg, dati) {
   const { larghezza: w, altezza: h, bordo, riempimento, trasparenza, spessore: s, tipo, tratto: tipoTratto } = dati;
   const pad = s / 2 + 1;
@@ -917,6 +1081,13 @@ function disegna(svg, dati) {
     poly.setAttribute("points", `${w - punta},${h / 2 - mezza} ${w - pad},${h / 2} ${w - punta},${h / 2 + mezza}`);
     poly.setAttribute("fill", bordo);
     svg.append(poly);
+    return;
+  }
+  if (tipo === "fumetto") {
+    const forma = document.createElementNS(NS, "path");
+    forma.setAttribute("d", sentieroFumetto(w, h, pad));
+    stileChiuso(forma, pieno, bordo, s, trasparenza, tipoTratto);
+    svg.append(forma);
     return;
   }
   if (tipo === "poligono") {
@@ -1083,6 +1254,16 @@ function serieTratto(tipoTratto, spessore) {
   return "";
 }
 
+function minimoLarghezza(tipo) {
+  return tipo === "fumetto" ? 90 : 24;
+}
+
+function minimoAltezza(tipo) {
+  if (tipo === "linea" || tipo === "freccia") return 18;
+  if (tipo === "fumetto") return 80;
+  return 24;
+}
+
 function limita(valore, base, minimo, massimo) {
   const numero = Number(valore);
   const usato = Number.isFinite(numero) ? numero : base;
@@ -1159,6 +1340,13 @@ export function piazzaFormeInAnteprima(pila) {
     if (dati.angolo) cornice.style.transform = `rotate(${dati.angolo}deg)`;
     const svg = forma.figura.querySelector("svg");
     if (svg) cornice.append(svg.cloneNode(true));
+    const scritto = forma.figura.querySelector(".testo-fumetto");
+    if (scritto) {
+      const copia = scritto.cloneNode(true);
+      copia.contentEditable = "false";
+      copia.classList.remove("vuoto");
+      cornice.append(copia);
+    }
     wrap.append(cornice);
     pagina.append(wrap);
   }

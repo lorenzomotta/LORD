@@ -4,6 +4,7 @@ import { convertiFontTemporanei, foglio, ricordaDimensione, salvaCursore, ripris
 import { segnaModifica } from "./modifiche.js";
 import { applicaInterlinea } from "./interlinea.js";
 import { applicaStileParagrafo } from "./stili-documento.js";
+import { celleTabellaSelezionate, cellaTabellaInModifica, impostaStileCella } from "./tabelle.js";
 
 const COMANDI = ["bold", "italic", "underline", "strikeThrough", "justifyLeft", "justifyCenter", "justifyRight", "justifyFull"];
 const FASCE = "#intestazione-foglio, #pie-foglio";
@@ -12,6 +13,11 @@ export function avviaFormato() {
   document.querySelectorAll("[data-formato]").forEach((bottone) => {
     bottone.addEventListener("mousedown", (evento) => evento.preventDefault());
     bottone.addEventListener("click", () => {
+      if (applicaFormatoTabella(bottone.dataset.formato)) {
+        segnaModifica();
+        aggiornaPulsanti();
+        return;
+      }
       zonaScrittura().focus();
       document.execCommand(bottone.dataset.formato, false, null);
       segnaModifica();
@@ -19,28 +25,116 @@ export function avviaFormato() {
     });
   });
 
-  preparaScelta("font", (valore) => document.execCommand("fontName", false, valore));
+  preparaScelta("font", (valore) => {
+    const tdInEditazione = cellaTabellaInModifica();
+    if (!tdInEditazione) {
+      const celle = celleTabellaSelezionate();
+      if (celle.length) {
+        celle.forEach((td) => impostaStileCella(td, "font", valore));
+        return;
+      }
+    }
+    if (impostaStileNelCursoreVuoto({ fontFamily: valore })) return;
+    document.execCommand("fontName", false, valore);
+  });
   preparaScelta("dimensione", (valore) => applicaDimensione(valore));
+  preparaScelta("dimensione-preimpostata", (valore) => {
+    if (!valore) return;
+    const campo = document.getElementById("dimensione");
+    campo.value = valore;
+    campo.dataset.valoreValido = valore;
+    document.getElementById("dimensione-preimpostata").value = "";
+    applicaDimensione(valore);
+  });
   preparaScelta("stile-paragrafo", applicaStileParagrafo);
   preparaScelta("interlinea", applicaInterlinea);
+  preparaScelta("interlinea-preimpostata", (valore) => {
+    if (!valore) return;
+    const campo = document.getElementById("interlinea");
+    campo.value = valore;
+    campo.dataset.valoreValido = valore;
+    document.getElementById("interlinea-preimpostata").value = "";
+    applicaInterlinea(valore);
+  });
 
   foglio.addEventListener("input", () => {
     if (document.activeElement?.matches("input, textarea")) return;
+    document.querySelectorAll(".formato-cursore-vuoto, .formato-riga-vuota").forEach((segnaposto) => {
+      const testo = (segnaposto.textContent || "").replace(/\u200b/g, "");
+      if (!testo) return;
+
+      segnaposto.classList.remove("formato-cursore-vuoto", "formato-riga-vuota");
+      segnaposto.textContent = testo;
+
+      const selezione = window.getSelection();
+      if (!selezione) return;
+      const nodoTesto = segnaposto.firstChild;
+      if (!nodoTesto) return;
+      const nuovoRange = document.createRange();
+      nuovoRange.setStart(nodoTesto, nodoTesto.textContent.length);
+      nuovoRange.collapse(true);
+      selezione.removeAllRanges();
+      selezione.addRange(nuovoRange);
+    });
     convertiFontTemporanei();
   });
   document.addEventListener("selectionchange", aggiornaPulsanti);
+  foglio.addEventListener("keydown", gestisciInvioRiga, true);
 }
 
 function preparaScelta(id, applica) {
   const controllo = document.getElementById(id);
+  const numerico = controllo.type === "number";
+  const involucro = numerico ? controllo.closest(".controllo-numerico") : controllo;
   let memoria = null;
-  controllo.addEventListener("mousedown", () => {
-    memoria = salvaZona();
+
+  if (numerico) {
+    const aggiornaMemoria = (evento) => {
+      const elemento = evento.target.nodeType === Node.ELEMENT_NODE
+        ? evento.target
+        : evento.target.parentElement;
+      if (elemento?.closest?.(`#foglio, ${FASCE}`)) memoria = salvaZona();
+    };
+    document.addEventListener("mouseup", aggiornaMemoria, true);
+    document.addEventListener("keyup", aggiornaMemoria, true);
+    involucro.addEventListener("focusin", () => {
+      if (!memoria) memoria = salvaZona();
+    });
+    preparaFrecceNumeriche(controllo, involucro);
+  }
+
+  involucro.addEventListener("mousedown", () => {
+    if (!numerico || !memoria) memoria = salvaZona();
   });
   controllo.addEventListener("change", () => {
-    ripristinaZona(memoria);
+    if (numerico) {
+      const valore = controllo.valueAsNumber;
+      if (!Number.isFinite(valore) || valore < Number(controllo.min)) {
+        controllo.reportValidity();
+        return;
+      }
+      controllo.dataset.valoreValido = controllo.value;
+    }
+    ripristinaZona(memoria, numerico);
     applica(controllo.value);
+    if (numerico) memoria = salvaZona() || memoria;
     segnaModifica();
+  });
+}
+
+function preparaFrecceNumeriche(controllo, involucro) {
+  involucro.querySelectorAll("[data-variazione]").forEach((bottone) => {
+    bottone.addEventListener("mousedown", (evento) => evento.preventDefault());
+    bottone.addEventListener("click", () => {
+      const minimo = Number(controllo.min);
+      const attuale = controllo.valueAsNumber;
+      const base = Number.isFinite(attuale) ? attuale : minimo;
+      const passo = Number(controllo.step);
+      const valore = Math.max(minimo, Math.round((base + passo * Number(bottone.dataset.variazione)) * 1000000) / 1000000);
+      if (valore === base) return;
+      controllo.value = String(valore);
+      controllo.dispatchEvent(new Event("change", { bubbles: true }));
+    });
   });
 }
 
@@ -53,16 +147,22 @@ function salvaZona() {
   return range ? { fascia: null, range } : null;
 }
 
-function ripristinaZona(memoria) {
+function ripristinaZona(memoria, mantieniFocus = false) {
   if (!memoria) return;
   if (memoria.fascia) {
-    memoria.fascia.focus();
+    if (!mantieniFocus) memoria.fascia.focus();
     const selezione = window.getSelection();
     selezione.removeAllRanges();
     selezione.addRange(memoria.range);
     return;
   }
-  ripristinaCursore(memoria.range);
+  if (!mantieniFocus) {
+    ripristinaCursore(memoria.range);
+    return;
+  }
+  const selezione = window.getSelection();
+  selezione.removeAllRanges();
+  selezione.addRange(memoria.range);
 }
 
 function zonaDalNodo(nodo) {
@@ -75,12 +175,27 @@ function zonaScrittura() {
 }
 
 function applicaDimensione(punti) {
+  const tdInEditazione = cellaTabellaInModifica();
+  if (!tdInEditazione) {
+    const celle = celleTabellaSelezionate();
+    if (celle.length) {
+      celle.forEach((td) => {
+        impostaStileCella(td, "interlinea", "");
+        impostaStileCella(td, "dimensione", punti);
+      });
+      return;
+    }
+  }
   ricordaDimensione(punti);
+  const interlinea = document.getElementById("interlinea")?.value;
+  const stileVuoto = { fontSize: `${punti}pt` };
+  if (interlinea) stileVuoto.lineHeight = interlinea;
+  if (impostaStileNelCursoreVuoto(stileVuoto)) return;
   const fascia = zonaDalNodo(window.getSelection()?.anchorNode);
   document.execCommand("styleWithCSS", false, false);
   document.execCommand("fontSize", false, "7");
   document.execCommand("styleWithCSS", false, true);
-  convertiFontTemporanei(fascia || foglio);
+  convertiFontTemporanei(fascia || foglio, interlinea);
 }
 
 function aggiornaPulsanti() {
@@ -110,14 +225,121 @@ function mostraCarattere() {
   if (punti > 0) mostraDimensione(String(punti));
 }
 
-// Se la dimensione non è tra quelle della tendina (per esempio 13), la si aggiunge al posto giusto.
+// Aggiorna la dimensione visualizzata in base al punto in cui si trova il cursore.
 function mostraDimensione(valore) {
-  const tendina = document.getElementById("dimensione");
-  const voci = [...tendina.options];
-  if (!voci.some((voce) => voce.value === valore)) {
-    const nuova = new Option(valore, valore);
-    const dopo = voci.find((voce) => Number(voce.value) > Number(valore));
-    tendina.insertBefore(nuova, dopo || null);
+  const campo = document.getElementById("dimensione");
+  campo.value = valore;
+  campo.dataset.valoreValido = valore;
+}
+
+function applicaFormatoTabella(comando) {
+  if (cellaTabellaInModifica()) return false;
+  const celle = celleTabellaSelezionate();
+  if (!celle.length) return false;
+
+  const stile = {
+    bold: "grassetto",
+    italic: "corsivo",
+    underline: "sottolineato",
+    strikeThrough: "barrato",
+  }[comando];
+  if (stile) {
+    const acceso = !celle.every((td) => td.dataset[stile] === "1");
+    celle.forEach((td) => impostaStileCella(td, stile, acceso ? "1" : ""));
+    return true;
   }
-  tendina.value = valore;
+
+  const allinea = {
+    justifyLeft: "sinistra",
+    justifyCenter: "centro",
+    justifyRight: "destra",
+  }[comando];
+  if (allinea) {
+    celle.forEach((td) => impostaStileCella(td, "allinea", allinea));
+    return true;
+  }
+  if (comando === "justifyFull") {
+    celle.forEach((td) => impostaStileCella(td, "allinea", "giustifica"));
+    return true;
+  }
+  return false;
+}
+
+function impostaStileNelCursoreVuoto(stile) {
+  const selezione = window.getSelection();
+  if (!selezione?.rangeCount) return false;
+  const range = selezione.getRangeAt(0);
+  if (!range.collapsed) return false;
+
+  const nodo = range.startContainer.nodeType === Node.ELEMENT_NODE
+    ? range.startContainer
+    : range.startContainer.parentElement;
+  if (!nodo) return false;
+  const zona = nodo.closest("#foglio, #intestazione-foglio, #pie-foglio");
+  if (!zona || nodo.closest("td, input, textarea, select, .blocco-immagine, .blocco-forma")) return false;
+
+  const blocco = nodo.closest("p, h1, h2, h3, h4, li, div") || zona;
+  if ((blocco.textContent || "").replace(/\u200b/g, "").trim()) return false;
+
+  let segnaposto = nodo.closest(".formato-cursore-vuoto");
+  if (!segnaposto) {
+    segnaposto = document.createElement("span");
+    segnaposto.className = "formato-cursore-vuoto";
+    segnaposto.textContent = "\u200b";
+    range.insertNode(segnaposto);
+  }
+
+  Object.entries(stile).forEach(([proprieta, valore]) => {
+    segnaposto.style[proprieta] = valore;
+  });
+
+  const nuovoTesto = segnaposto.firstChild || segnaposto.appendChild(document.createTextNode("\u200b"));
+  const nuovoRange = document.createRange();
+  nuovoRange.setStart(nuovoTesto, nuovoTesto.textContent.length);
+  nuovoRange.collapse(true);
+  selezione.removeAllRanges();
+  selezione.addRange(nuovoRange);
+  return true;
+}
+
+function gestisciInvioRiga(evento) {
+  if (evento.key !== "Enter" || evento.altKey || evento.ctrlKey || evento.metaKey) return;
+  const selezione = window.getSelection();
+  if (!selezione?.rangeCount) return;
+  const range = selezione.getRangeAt(0);
+
+  const origine = range.startContainer.nodeType === Node.ELEMENT_NODE
+    ? range.startContainer
+    : range.startContainer.parentElement;
+  if (!origine || origine.closest("td, input, textarea, select, .blocco-immagine, .blocco-forma")) return;
+
+  const zona = origine.closest("#foglio, #intestazione-foglio, #pie-foglio");
+  if (!zona) return;
+
+  evento.preventDefault();
+  const elementoStile = origine.closest("span, b, strong, i, em, u, s, a, font, p, div, h1, h2, h3, h4, li") || zona;
+  const stile = getComputedStyle(elementoStile);
+
+  const br = document.createElement("br");
+  const segnaposto = document.createElement("span");
+  segnaposto.className = "formato-riga-vuota";
+  segnaposto.textContent = "\u200b";
+  segnaposto.style.fontFamily = stile.fontFamily;
+  segnaposto.style.fontSize = stile.fontSize;
+  segnaposto.style.fontWeight = stile.fontWeight;
+  segnaposto.style.fontStyle = stile.fontStyle;
+  segnaposto.style.textDecoration = stile.textDecoration;
+  segnaposto.style.color = stile.color;
+  if (stile.lineHeight !== "normal") segnaposto.style.lineHeight = stile.lineHeight;
+
+  range.deleteContents();
+  range.insertNode(br);
+  br.after(segnaposto);
+
+  const nuovoRange = document.createRange();
+  nuovoRange.setStart(segnaposto.firstChild, 0);
+  nuovoRange.collapse(true);
+  selezione.removeAllRanges();
+  selezione.addRange(nuovoRange);
+  segnaModifica();
 }
