@@ -1,10 +1,12 @@
 // Grassetto, corsivo, titoli, allineamento e le altre formattazioni del testo.
 
 import { convertiFontTemporanei, foglio, ricordaDimensione, salvaCursore, ripristinaCursore } from "./editor.js";
+import { aggiornaPagineFoglio } from "./pagine-foglio.js";
 import { segnaModifica } from "./modifiche.js";
 import { applicaInterlinea } from "./interlinea.js";
 import { applicaStileParagrafo } from "./stili-documento.js";
 import { celleTabellaSelezionate, cellaTabellaInModifica, impostaStileCella } from "./tabelle.js";
+import { allineaDidascaliaSeCursore, ricordaAllineaScelto } from "./immagini.js";
 
 const COMANDI = ["bold", "italic", "underline", "strikeThrough", "justifyLeft", "justifyCenter", "justifyRight", "justifyFull"];
 const FASCE = "#intestazione-foglio, #pie-foglio";
@@ -18,8 +20,12 @@ export function avviaFormato() {
         aggiornaPulsanti();
         return;
       }
-      zonaScrittura().focus();
-      document.execCommand(bottone.dataset.formato, false, null);
+      if (allineaDidascaliaSeCursore(bottone.dataset.formato)) {
+        segnaModifica();
+        aggiornaPulsanti();
+        return;
+      }
+      eseguiFormato(bottone.dataset.formato);
       segnaModifica();
       aggiornaPulsanti();
     });
@@ -87,6 +93,7 @@ function preparaScelta(id, applica) {
   const numerico = controllo.type === "number";
   const involucro = numerico ? controllo.closest(".controllo-numerico") : controllo;
   let memoria = null;
+  let sceltaInvariata = false;
 
   if (numerico) {
     const aggiornaMemoria = (evento) => {
@@ -105,8 +112,10 @@ function preparaScelta(id, applica) {
 
   involucro.addEventListener("mousedown", () => {
     if (!numerico || !memoria) memoria = salvaZona();
+    sceltaInvariata = true;
   });
   controllo.addEventListener("change", () => {
+    sceltaInvariata = false;
     if (numerico) {
       const valore = controllo.valueAsNumber;
       if (!Number.isFinite(valore) || valore < Number(controllo.min)) {
@@ -120,6 +129,17 @@ function preparaScelta(id, applica) {
     if (numerico) memoria = salvaZona() || memoria;
     segnaModifica();
   });
+  // Se la tendina è già su INDICE e lo riselezioni, il browser non avvisa: lo applichiamo lo stesso.
+  if (id === "stile-paragrafo") {
+    controllo.addEventListener("blur", () => {
+      if (!sceltaInvariata) return;
+      sceltaInvariata = false;
+      if (controllo.value !== "INDICE" && controllo.value !== "INDICE2") return;
+      ripristinaZona(memoria, false);
+      applica(controllo.value);
+      segnaModifica();
+    });
+  }
 }
 
 function preparaFrecceNumeriche(controllo, involucro) {
@@ -172,6 +192,87 @@ function zonaDalNodo(nodo) {
 
 function zonaScrittura() {
   return zonaDalNodo(window.getSelection()?.anchorNode) || foglio;
+}
+
+const ENFASI = {
+  bold: { prop: "fontWeight", on: "700", off: "400", acceso: (stile) => Number(stile.fontWeight) >= 600, tag: ["B", "STRONG"] },
+  italic: { prop: "fontStyle", on: "italic", off: "normal", acceso: (stile) => stile.fontStyle === "italic", tag: ["I", "EM"] },
+};
+
+// Grassetto e corsivo si scrivono sul testo, così vincono sullo stile del paragrafo.
+// Il clic non deve riportare la vista all'inizio del foglio.
+export function eseguiFormato(comando) {
+  const scrivania = document.getElementById("scrivania");
+  const alto = scrivania?.scrollTop ?? 0;
+  const sinistra = scrivania?.scrollLeft ?? 0;
+  const memoria = salvaCursore();
+  const zona = zonaScrittura();
+  zona.focus({ preventScroll: true });
+  if (memoria) {
+    const selezione = window.getSelection();
+    selezione.removeAllRanges();
+    try {
+      selezione.addRange(memoria);
+    } catch {
+      /* il punto non è più nel foglio */
+    }
+  }
+  if (!applicaEnfasi(comando)) {
+    ricordaAllineaScelto(comando);
+    document.execCommand(comando, false, null);
+  }
+  const rimetti = () => {
+    if (!scrivania) return;
+    scrivania.scrollTop = alto;
+    scrivania.scrollLeft = sinistra;
+  };
+  rimetti();
+  requestAnimationFrame(rimetti);
+}
+
+function applicaEnfasi(comando) {
+  const def = ENFASI[comando];
+  if (!def) return false;
+  const selezione = window.getSelection();
+  if (!selezione?.rangeCount) return false;
+  const range = selezione.getRangeAt(0);
+  const ancora = range.startContainer.nodeType === 1 ? range.startContainer : range.startContainer.parentElement;
+  if (!ancora?.closest("#foglio, #intestazione-foglio, #pie-foglio")) return false;
+  if (ancora.closest("td, input, textarea, select, .blocco-immagine, .blocco-forma, [data-generato='indice']")) return false;
+  const valore = def.acceso(getComputedStyle(ancora)) ? def.off : def.on;
+
+  if (range.collapsed) {
+    const blocco = ancora.closest("p, h1, h2, h3, h4, h5, h6, li, div");
+    if (!blocco || blocco.id === "foglio") return false;
+    forzaEnfasi(blocco, def, valore);
+    return true;
+  }
+
+  const span = document.createElement("span");
+  span.style[def.prop] = valore;
+  const pezzo = range.extractContents();
+  forzaEnfasi(pezzo, def, valore);
+  span.append(pezzo);
+  range.insertNode(span);
+  const nuovo = document.createRange();
+  nuovo.selectNodeContents(span);
+  selezione.removeAllRanges();
+  selezione.addRange(nuovo);
+  return true;
+}
+
+function forzaEnfasi(nodo, def, valore) {
+  const visita = (el) => {
+    if (el.nodeType !== 1) return;
+    if (el.matches?.(".blocco-immagine, .blocco-tabella, .blocco-forma, img")) return;
+    if (def.tag.includes(el.tagName) || el.style?.[def.prop]) el.style[def.prop] = valore;
+    [...el.childNodes].forEach(visita);
+  };
+  if (nodo.nodeType === 11) [...nodo.childNodes].forEach(visita);
+  else {
+    visita(nodo);
+    nodo.style[def.prop] = valore;
+  }
 }
 
 function applicaDimensione(punti) {
@@ -342,4 +443,5 @@ function gestisciInvioRiga(evento) {
   selezione.removeAllRanges();
   selezione.addRange(nuovoRange);
   segnaModifica();
+  aggiornaPagineFoglio();
 }

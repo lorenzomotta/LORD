@@ -41,6 +41,8 @@ import { avviaCommenti } from "./commenti.js";
 import { avviaAggiornamenti } from "./aggiornamenti.js";
 import { avviaStruttura } from "./struttura.js";
 import { avviaNumeriLettere } from "./numeri-lettere.js";
+import { avviaCollegaFoglio } from "./collega-foglio.js";
+import { avviaIndice } from "./indice.js";
 
 avviaEditor();
 avviaFormato();
@@ -71,6 +73,8 @@ avviaAnteprima();
 avviaStampa();
 avviaEsportazione();
 avviaFasce();
+avviaCollegaFoglio();
+avviaIndice();
 avviaDocumento();
 avviaPagineFoglio();
 avviaTabulazioni();

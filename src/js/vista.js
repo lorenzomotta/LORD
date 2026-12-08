@@ -48,6 +48,10 @@ function visita(nodo, destinazione) {
     destinazione.append(tabellaPulita(nodo));
     return;
   }
+  if (nodo.classList.contains("blocco-intervallo-foglio")) {
+    destinazione.append(intervalloPulito(nodo));
+    return;
+  }
   if (nodo.classList.contains("blocco-immagine")) {
     destinazione.append(immaginePulita(nodo));
     return;
@@ -136,6 +140,14 @@ function pulisciInline(root) {
   root.querySelectorAll(".formato-cursore-vuoto, .formato-riga-vuota").forEach((segnaposto) => {
     segnaposto.replaceWith(document.createTextNode((segnaposto.textContent || "").replace(/\u200b/g, "")));
   });
+}
+
+function intervalloPulito(figura) {
+  const wrap = document.createElement("figure");
+  wrap.className = "tabella-stampa";
+  const table = figura.querySelector("table");
+  if (table) wrap.append(table.cloneNode(true));
+  return wrap;
 }
 
 function tabellaPulita(figura) {
@@ -273,9 +285,12 @@ function immaginePulita(figura) {
     cornice.classList.add(`allinea-${modo}`);
   }
   cornice.append(img);
-  const didascalia = figura.querySelector(".didascalia")?.innerText?.trim() || "";
+  const origineDidascalia = figura.querySelector(".didascalia");
+  const didascalia = origineDidascalia?.innerText?.trim() || "";
   if (didascalia) {
     const cap = document.createElement("figcaption");
+    cap.className = "didascalia";
+    cap.dataset.allinea = origineDidascalia.dataset.allinea || "centro";
     cap.textContent = didascalia;
     cornice.append(cap);
   }

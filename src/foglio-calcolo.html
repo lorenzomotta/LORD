@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Foglio di calcolo</title>
+    <link rel="stylesheet" href="./css/foglio-calcolo.css" />
+  </head>
+  <body>
+    <div class="foglio-app">
+      <header class="foglio-intestazione">
+        <div class="foglio-marca">
+          <span class="foglio-logo" aria-hidden="true">L</span>
+          <div>
+            <strong id="titolo-foglio">Foglio di calcolo</strong>
+            <small id="nome-foglio-file">File nuovo</small>
+          </div>
+        </div>
+        <div class="foglio-azioni">
+          <button id="btn-foglio-nuovo" type="button">Nuovo</button>
+          <button id="btn-foglio-apri" type="button">Apri</button>
+          <button id="btn-foglio-salva" type="button">Salva</button>
+          <button id="btn-inserisci-relazione" type="button" class="primario" hidden>Inserisci nella relazione</button>
+          <button id="btn-chiudi-foglio" type="button">Chiudi</button>
+        </div>
+      </header>
+
+      <p id="avviso-collega" class="avviso-collega" hidden>
+        Seleziona una cella, oppure trascina per un gruppo di celle. Poi premi <strong>Inserisci nella relazione</strong>.
+      </p>
+
+      <div class="foglio-formula">
+        <span id="etichetta-indirizzo">Foglio1!A1</span>
+        <input id="campo-formula" type="text" spellcheck="false" autocomplete="off" aria-label="Contenuto della cella" placeholder="Scrivi un testo, un numero oppure =SOMMA(A1:A4)" />
+      </div>
+
+      <div class="griglia-scorrimento" id="griglia-scorrimento">
+        <table id="griglia" class="griglia"></table>
+      </div>
+
+      <div class="schede">
+        <div id="schede-fogli" class="schede-fogli"></div>
+        <button id="btn-scheda-nuova" type="button">Nuovo foglio</button>
+        <button id="btn-piu-righe" type="button">Più righe</button>
+        <button id="btn-piu-colonne" type="button">Più colonne</button>
+      </div>
+
+      <details class="aiuto-foglio">
+        <summary>Formule che puoi usare</summary>
+        <p>
+          <code>=SOMMA(A1:A4)</code>
+          <code>=MEDIA(A1:A4)</code>
+          <code>=MIN(A1:A4)</code>
+          <code>=MAX(A1:A4)</code>
+          <code>=CONTA(A1:A4)</code>
+          <code>=ARROTONDA(A1;2)</code>
+          <code>=SE(A1&gt;10;&quot;sì&quot;;&quot;no&quot;)</code>
+          <code>=A1+B1</code>
+          <code>=Foglio2.A1</code>
+        </p>
+        <p>I decimali usano la virgola: <code>1,5</code>. Invio scende, Tab va a destra. Il nome del foglio (per esempio Foglio1) serve se una formula legge un altro foglio.</p>
+      </details>
+
+      <footer id="stato-foglio" class="stato-foglio">Pronto. Questo foglio è un file a parte: le relazioni possono collegarne le celle.</footer>
+    </div>
+    <script type="module" src="./js/foglio-calcolo.js"></script>
+  </body>
+</html>

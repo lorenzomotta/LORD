@@ -82,6 +82,13 @@ export function avviaImmagini() {
   });
 
   foglio.addEventListener("change", (evento) => {
+    if (evento.target.classList.contains("campo-allinea-didascalia")) {
+      const didascalia = evento.target.closest(".blocco-immagine")?.querySelector(".didascalia");
+      if (!didascalia) return;
+      applicaAllineaDidascalia(didascalia, evento.target.value || "centro");
+      segnaModifica();
+      return;
+    }
     if (!evento.target.classList.contains("campo-posizione")) return;
     const figura = evento.target.closest(".blocco-immagine");
     if (!figura) return;
@@ -100,7 +107,9 @@ export function avviaImmagini() {
     segnaModifica();
   });
 
+  foglio.addEventListener("keydown", invioNellaDidascalia, true);
   foglio.addEventListener("input", (evento) => {
+    staccaTestoSottoImmagini(foglio);
     if (evento.target.classList.contains("didascalia")) {
       segnaModifica();
       return;
@@ -152,7 +161,7 @@ function inserisciImmagine(dataUrl) {
   elimina.type = "button";
   elimina.dataset.azione = "elimina-immagine";
   elimina.textContent = "Elimina immagine";
-  comandi.append(elimina, etichettaLarghezza("70"), etichettaAltezza(""), etichettaPosizione("sinistra"), bottonePiano("porta-davanti", "Davanti"), bottonePiano("porta-dietro", "Dietro"));
+  comandi.append(elimina, etichettaLarghezza("70"), etichettaAltezza(""), etichettaPosizione("sinistra"), etichettaDidascalia("centro"), bottonePiano("porta-davanti", "Davanti"), bottonePiano("porta-dietro", "Dietro"));
 
   const img = document.createElement("img");
   img.src = dataUrl;
@@ -164,6 +173,7 @@ function inserisciImmagine(dataUrl) {
   const didascalia = document.createElement("figcaption");
   didascalia.className = "didascalia";
   didascalia.contentEditable = "true";
+  applicaAllineaDidascalia(didascalia, "centro");
 
   const cornice = document.createElement("div");
   cornice.className = "cornice-immagine allinea-sinistra";
@@ -214,12 +224,17 @@ export function preparaImmagini(radice = foglio) {
     if (comandi && comandi.parentElement !== cornice) cornice.prepend(comandi);
     const didascalia = figura.querySelector(".didascalia");
     if (didascalia && didascalia.parentElement !== cornice) cornice.append(didascalia);
+    if (didascalia) applicaAllineaDidascalia(didascalia, didascalia.dataset.allinea || "centro");
     if (!figura.querySelector(".campo-posizione")) {
       figura.querySelector(".immagine-comandi")?.append(etichettaPosizione(figura.dataset.allinea || "sinistra"));
+    }
+    if (didascalia && !figura.querySelector(".campo-allinea-didascalia")) {
+      figura.querySelector(".immagine-comandi")?.append(etichettaDidascalia(didascalia.dataset.allinea || "centro"));
     }
     if (!figura.dataset.allinea) figura.dataset.allinea = "sinistra";
     applicaPosizione(figura);
   });
+  staccaTestoSottoImmagini(radice);
 }
 
 function scegliImmagine(figura) {
@@ -254,6 +269,109 @@ function etichettaLarghezza(valore) {
   larghezza.setAttribute("value", valore);
   etichetta.append(larghezza);
   return etichetta;
+}
+
+const ALLINEA_DIDASCALIA = {
+  justifyLeft: "sinistra",
+  justifyCenter: "centro",
+  justifyRight: "destra",
+  justifyFull: "sinistra",
+};
+
+const NOME_ALLINEA = { sinistra: "left", centro: "center", destra: "right" };
+
+// I pulsanti Sinistra / Centro / Destra, se il cursore è nella didascalia, cambiano solo quella.
+export function allineaDidascaliaSeCursore(comando) {
+  const modo = ALLINEA_DIDASCALIA[comando];
+  if (!modo) return false;
+  const nodo = window.getSelection()?.anchorNode;
+  const elemento = nodo?.nodeType === 1 ? nodo : nodo?.parentElement;
+  const didascalia = elemento?.closest(".didascalia");
+  if (!didascalia || !foglio.contains(didascalia)) return false;
+  applicaAllineaDidascalia(didascalia, modo);
+  return true;
+}
+
+// Il paragrafo sotto la foto tiene l'allineamento scelto dall'utente, non quello copiato dalla didascalia.
+export function ricordaAllineaScelto(comando) {
+  const modo = ALLINEA_DIDASCALIA[comando];
+  if (!modo || !foglio) return;
+  const nodo = window.getSelection()?.anchorNode;
+  const elemento = nodo?.nodeType === 1 ? nodo : nodo?.parentElement;
+  const blocco = elemento?.closest("p, li, h1, h2, h3, h4, h5, h6, div");
+  if (!blocco || blocco === foglio || blocco.closest(".blocco-immagine, .blocco-tabella, .blocco-forma")) return;
+  blocco.dataset.allinea = modo;
+}
+
+function applicaAllineaDidascalia(didascalia, modo) {
+  const scelto = modo === "sinistra" || modo === "destra" ? modo : "centro";
+  didascalia.dataset.allinea = scelto;
+  const select = didascalia.closest(".blocco-immagine")?.querySelector(".campo-allinea-didascalia");
+  if (select && select.value !== scelto) {
+    select.value = scelto;
+    [...select.options].forEach((opzione) => opzione.toggleAttribute("selected", opzione.value === scelto));
+  }
+}
+
+function etichettaDidascalia(valore) {
+  const etichetta = document.createElement("label");
+  etichetta.append(document.createTextNode("Didascalia "));
+  const select = document.createElement("select");
+  select.className = "campo-allinea-didascalia";
+  select.title = "Allinea solo la scritta sotto la foto";
+  [
+    ["sinistra", "Sinistra"],
+    ["centro", "Centro"],
+    ["destra", "Destra"],
+  ].forEach(([chiave, testo]) => {
+    const opzione = document.createElement("option");
+    opzione.value = chiave;
+    opzione.textContent = testo;
+    if (chiave === valore) opzione.selected = true;
+    select.append(opzione);
+  });
+  etichetta.append(select);
+  return etichetta;
+}
+
+// Il testo che segue la foto non eredita il centro della didascalia.
+function staccaTestoSottoImmagini(radice) {
+  if (!radice) return;
+  radice.querySelectorAll(".blocco-immagine").forEach((figura) => {
+    const atteso = NOME_ALLINEA[figura.querySelector(".didascalia")?.dataset.allinea || "centro"];
+    let nodo = figura.nextElementSibling;
+    while (nodo) {
+      if (nodo.classList.contains("taglio-pagina")) {
+        nodo = nodo.nextElementSibling;
+        continue;
+      }
+      if (nodo.classList.contains("blocco-immagine") || nodo.classList.contains("blocco-tabella") || nodo.classList.contains("blocco-forma") || nodo.classList.contains("interruzione") || nodo.dataset.allinea) break;
+      if (nodo.style?.textAlign !== atteso) break;
+      nodo.style.removeProperty("text-align");
+      nodo = nodo.nextElementSibling;
+    }
+  });
+}
+
+function invioNellaDidascalia(evento) {
+  if (evento.key !== "Enter" || evento.altKey || evento.ctrlKey || evento.metaKey) return;
+  const selezione = window.getSelection();
+  if (!selezione?.rangeCount || !selezione.isCollapsed) return;
+  const nodo = selezione.anchorNode;
+  const elemento = nodo?.nodeType === 1 ? nodo : nodo?.parentElement;
+  const didascalia = elemento?.closest(".didascalia");
+  if (!didascalia || !foglio.contains(didascalia)) return;
+  evento.preventDefault();
+  evento.stopPropagation();
+  const range = selezione.getRangeAt(0);
+  const aCapo = document.createElement("br");
+  range.deleteContents();
+  range.insertNode(aCapo);
+  range.setStartAfter(aCapo);
+  range.collapse(true);
+  selezione.removeAllRanges();
+  selezione.addRange(range);
+  segnaModifica();
 }
 
 function etichettaPosizione(valore) {

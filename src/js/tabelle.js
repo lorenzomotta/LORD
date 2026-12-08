@@ -20,6 +20,7 @@ export function avviaTabelle() {
   const formula = document.getElementById("formula");
   const totale = document.getElementById("btn-totale");
   document.querySelectorAll(".blocco-tabella").forEach(assicuraParagrafoDopoTabella);
+  document.addEventListener("calcoli-testo-cambiati", aggiornaCelleDaiCalcoli);
 
   let cursore = null;
   document.getElementById("btn-tabella").addEventListener("mousedown", () => {
@@ -251,6 +252,25 @@ export function haTotaleColonna(td) {
   return Boolean(td) && sembraTotale(td);
 }
 
+function aggiornaCelleDaiCalcoli() {
+  const grezze = {};
+  document.querySelectorAll(".blocco-tabella").forEach((figura) => {
+    const id = figura.dataset.id;
+    figura.querySelectorAll("td[data-cella]").forEach((td) => {
+      grezze[`${id}.${td.dataset.cella}`] = td.dataset.raw ?? "";
+    });
+  });
+  document.querySelectorAll(".calcolo-testo[data-calcolo-id]").forEach((campo) => {
+    grezze[`${campo.dataset.calcoloId}.A1`] = campo.dataset.formula || "";
+  });
+  const risultati = calcolaTutte(grezze);
+  document.querySelectorAll(".blocco-tabella td[data-cella]").forEach((td) => {
+    const id = td.closest(".blocco-tabella").dataset.id;
+    applicaAspetto(td, risultati[`${id}.${td.dataset.cella}`]);
+  });
+  aggiornaRiferimenti();
+}
+
 export function ricalcolaTutte() {
   const grezze = {};
   document.querySelectorAll(".blocco-tabella").forEach((figura) => {
@@ -258,6 +278,9 @@ export function ricalcolaTutte() {
     figura.querySelectorAll("td[data-cella]").forEach((td) => {
       grezze[`${id}.${td.dataset.cella}`] = td.dataset.raw ?? "";
     });
+  });
+  document.querySelectorAll(".calcolo-testo[data-calcolo-id]").forEach((campo) => {
+    grezze[`${campo.dataset.calcoloId}.A1`] = campo.dataset.formula || "";
   });
   const risultati = calcolaTutte(grezze);
   document.querySelectorAll(".blocco-tabella").forEach((figura) => {

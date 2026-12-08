@@ -3,10 +3,15 @@
 import { opzioniPagina } from "./documento.js";
 import { foglio, salvaCursore } from "./editor.js";
 import { sistemaFasce } from "./fasce-foglio.js";
+import { segnaModifica } from "./modifiche.js";
 import { bloccoDiretto, cursoreAllaFine, cursoreAllInizio } from "./proteggi-blocchi.js";
+import { zoomPagina } from "./zoom-pagina.js";
 
 let ultimaFirma = "";
 let timer = 0;
+let haSpezzato = false;
+
+const BLOCCHI_TESTO = new Set(["P", "DIV", "LI", "H1", "H2", "H3", "H4", "H5", "H6", "BLOCKQUOTE"]);
 
 export function avviaPagineFoglio() {
   const osserva = new ResizeObserver(() => programma());
@@ -27,7 +32,7 @@ function programma() {
   timer = setTimeout(aggiornaPagineFoglio, 60);
 }
 
-function aggiornaPagineFoglio() {
+export function aggiornaPagineFoglio() {
   const { altezza, sopra, sotto, utile } = misuraPagina();
   const stacco = staccoPx();
   const desiderati = calcolaSpezzature(utile);
@@ -49,6 +54,9 @@ function aggiornaPagineFoglio() {
 
   sistemaTagli(altezza, sopra, sotto, stacco);
   ultimaFirma = firma;
+  if (!haSpezzato) return;
+  mostraCursore();
+  segnaModifica();
 }
 
 function tieniCursore(azione) {
@@ -81,31 +89,191 @@ function calcolaSpezzature(utile) {
   const spezzaPrima = [];
   let fine = 0;
   let margineAperto = 0;
+  let giri = 0;
+  haSpezzato = false;
 
-  for (let i = 0; i < blocchi.length; i += 1) {
-    const blocco = blocchi[i];
-    const mt = margine(blocco, "marginTop");
-    const mb = margine(blocco, "marginBottom");
-    const h = blocco.offsetHeight;
-    const bordoPrecedente = fine - margineAperto;
-    const fineSeResta = bordoPrecedente + Math.max(margineAperto, mt) + h + mb;
+  try {
+    for (let i = 0; i < blocchi.length; i += 1) {
+      const blocco = blocchi[i];
+      if (!blocco?.isConnected) continue;
+      const mt = margine(blocco, "marginTop");
+      const mb = margine(blocco, "marginBottom");
+      const h = blocco.offsetHeight;
+      const bordoPrecedente = fine - margineAperto;
+      const fineSeResta = bordoPrecedente + Math.max(margineAperto, mt) + h + mb;
+      const debordaQui = fine > 0 && fineSeResta > utile + 0.5;
+      const debordaPagina = fine === 0 && h + mt + mb > utile + 0.5;
 
-    if (fine > 0 && fineSeResta > utile + 0.5) {
-      spezzaPrima.push(blocco);
-      fine = mt + h + mb;
-    } else {
-      fine = fineSeResta;
+      if ((debordaQui || debordaPagina) && giri < 50) {
+        const maxH = debordaQui
+          ? utile - bordoPrecedente - Math.max(margineAperto, mt) - mb
+          : utile - mt - mb;
+        const nuovo = spezzaSeDeborda(blocco, maxH);
+        if (nuovo && blocco.offsetHeight < h - 0.5) {
+          blocchi.splice(i + 1, 0, nuovo);
+          haSpezzato = true;
+          giri += 1;
+          i -= 1;
+          continue;
+        }
+      }
+
+      if (debordaQui) {
+        spezzaPrima.push(blocco);
+        if (giri < 50 && h + mt + mb > utile + 0.5 && spezzabile(blocco)) {
+          fine = 0;
+          margineAperto = 0;
+          giri += 1;
+          i -= 1;
+          continue;
+        }
+        fine = mt + h + mb;
+      } else {
+        fine = fineSeResta;
+      }
+      margineAperto = mb;
+
+      if (blocco.classList.contains("interruzione")) {
+        spezzaPrima.push(blocchi[i + 1] || null);
+        fine = 0;
+        margineAperto = 0;
+      }
     }
-    margineAperto = mb;
-
-    if (blocco.classList.contains("interruzione")) {
-      spezzaPrima.push(blocchi[i + 1] || null);
-      fine = 0;
-      margineAperto = 0;
-    }
+  } finally {
+    togliMarcaCursore();
   }
 
   return spezzaPrima.filter((nodo, indice) => indice === 0 || nodo !== spezzaPrima[indice - 1]);
+}
+
+// Se il paragrafo ha più a capo e non entra nello spazio rimasto,
+// le righe che ci stanno restano. Il resto inizia sulla pagina dopo.
+function spezzaSeDeborda(blocco, maxAltezza) {
+  if (!(maxAltezza > 12) || !spezzabile(blocco)) return null;
+  const brs = aCapoDelBlocco(blocco);
+  if (brs.length < 1) return null;
+  let scelto = null;
+  let basso = 0;
+  let alto = brs.length - 1;
+  while (basso <= alto) {
+    const mezzo = (basso + alto) >> 1;
+    const altezza = altezzaPrimaDi(blocco, brs[mezzo]);
+    if (altezza <= maxAltezza + 0.5) {
+      if (altezza > 0) scelto = brs[mezzo];
+      basso = mezzo + 1;
+    } else {
+      alto = mezzo - 1;
+    }
+  }
+  if (!scelto) return null;
+  return spezzaAlBr(blocco, scelto);
+}
+
+function spezzabile(blocco) {
+  if (!BLOCCHI_TESTO.has(blocco.tagName)) return false;
+  if (blocco.dataset.generato === "indice") return false;
+  if (blocco.getAttribute("contenteditable") === "false") return false;
+  return !blocco.matches(".blocco-immagine, .blocco-tabella, .blocco-forma, .blocco-intervallo-foglio, .interruzione, .barra-indice, .taglio-pagina, .titolo-indice, .voce-indice, .misura-spezza");
+}
+
+function aCapoDelBlocco(blocco) {
+  return [...blocco.querySelectorAll("br")].filter((br) => {
+    if (br.closest(".blocco-immagine, .blocco-tabella, .blocco-forma, .blocco-intervallo-foglio, td, th, .didascalia")) return false;
+    let nodo = br.parentElement;
+    while (nodo && nodo !== blocco) {
+      if (BLOCCHI_TESTO.has(nodo.tagName)) return false;
+      nodo = nodo.parentElement;
+    }
+    return nodo === blocco;
+  });
+}
+
+function altezzaPrimaDi(blocco, br) {
+  const indice = aCapoDelBlocco(blocco).indexOf(br);
+  if (indice < 0) return blocco.offsetHeight;
+  const clone = blocco.cloneNode(true);
+  clone.classList.add("misura-spezza");
+  clone.removeAttribute("id");
+  clone.querySelectorAll("[data-cursore-spezza]").forEach((nodo) => nodo.remove());
+  clone.style.position = "absolute";
+  clone.style.visibility = "hidden";
+  clone.style.pointerEvents = "none";
+  clone.style.boxSizing = "border-box";
+  clone.style.width = `${blocco.offsetWidth}px`;
+  clone.style.height = "auto";
+  clone.style.maxHeight = "none";
+  clone.style.minHeight = "0";
+  const brClone = aCapoDelBlocco(clone)[indice];
+  if (!brClone) return blocco.offsetHeight;
+  const segno = brClone.previousSibling;
+  if (segno?.nodeType === 1 && segno.classList?.contains("segno-a-capo")) segno.remove();
+  const range = document.createRange();
+  range.setStartBefore(brClone);
+  range.setEnd(clone, clone.childNodes.length);
+  range.deleteContents();
+  foglio.append(clone);
+  const altezza = clone.offsetHeight;
+  clone.remove();
+  return altezza;
+}
+
+function spezzaAlBr(blocco, br) {
+  marcaCursore(blocco);
+  const segno = br.previousSibling;
+  if (segno?.nodeType === 1 && segno.classList?.contains("segno-a-capo")) segno.remove();
+  const range = document.createRange();
+  range.setStartAfter(br);
+  range.setEnd(blocco, blocco.childNodes.length);
+  const estratto = range.extractContents();
+  br.remove();
+  const nuovo = blocco.cloneNode(false);
+  nuovo.removeAttribute("id");
+  if (estratto.childNodes.length) nuovo.append(estratto);
+  else nuovo.append(document.createElement("br"));
+  if (!blocco.childNodes.length) blocco.append(document.createElement("br"));
+  blocco.after(nuovo);
+  return nuovo;
+}
+
+function marcaCursore(blocco) {
+  if (foglio.querySelector("[data-cursore-spezza]")) return;
+  const selezione = window.getSelection();
+  if (!selezione?.rangeCount || !selezione.isCollapsed) return;
+  if (!blocco.contains(selezione.anchorNode)) return;
+  const attivo = document.activeElement;
+  if (attivo?.closest?.("input, textarea, select")) return;
+  const segno = document.createElement("span");
+  segno.dataset.cursoreSpezza = "1";
+  segno.textContent = "\u200b";
+  selezione.getRangeAt(0).insertNode(segno);
+}
+
+function togliMarcaCursore() {
+  const segno = foglio?.querySelector("[data-cursore-spezza]");
+  if (!segno?.parentNode) return;
+  const parent = segno.parentNode;
+  const index = [...parent.childNodes].indexOf(segno);
+  segno.remove();
+  const selezione = window.getSelection();
+  if (!selezione) return;
+  const range = document.createRange();
+  range.setStart(parent, Math.min(index, parent.childNodes.length));
+  range.collapse(true);
+  selezione.removeAllRanges();
+  selezione.addRange(range);
+}
+
+function mostraCursore() {
+  const selezione = window.getSelection();
+  if (!selezione?.rangeCount || !foglio.contains(selezione.anchorNode)) return;
+  const scrivania = document.getElementById("scrivania");
+  if (!scrivania) return;
+  const rect = selezione.getRangeAt(0).getClientRects()[0];
+  if (!rect) return;
+  const vista = scrivania.getBoundingClientRect();
+  const scala = zoomPagina() || 1;
+  if (rect.top < vista.top + 8) scrivania.scrollTop -= (vista.top + 24 - rect.top) / scala;
+  else if (rect.bottom > vista.bottom - 8) scrivania.scrollTop += (rect.bottom - vista.bottom + 24) / scala;
 }
 
 function sistemaTagli(altezza, sopra, sotto, stacco) {
@@ -212,7 +380,7 @@ function sistemaVicino(evento, blocco, verso) {
 }
 
 function blocchiContenuto() {
-  return [...foglio.children].filter((el) => !el.classList.contains("taglio-pagina"));
+  return [...foglio.children].filter((el) => !el.classList.contains("taglio-pagina") && !el.classList.contains("misura-spezza"));
 }
 
 function stessiTagli(desiderati) {

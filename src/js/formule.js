@@ -409,12 +409,23 @@ export function calcolaTutte(grezze) {
         return { tabella, esplicita: true, ...indirizzo };
       }
       const indirizzo = analizzaIndirizzo(ident);
+      const campo = nomeDiCampo(ident);
+      const cellaLocale = indirizzo ? `${tabellaCorrente}.${indirizzo.etichetta}` : "";
+      if (campo && (!indirizzo || !esiste(cellaLocale))) {
+        return { tabella: campo, esplicita: true, colonna: 1, riga: 1, etichetta: "A1" };
+      }
       if (!indirizzo) {
         indice = inizio;
         if (obbligatorio) throw new Error("#NOME?");
         return null;
       }
       return { tabella: tabellaCorrente, esplicita: false, ...indirizzo };
+    }
+
+    function nomeDiCampo(ident) {
+      const cercato = `${ident}.A1`.toLowerCase();
+      const chiave = Object.keys(grezze).find((candidato) => candidato.toLowerCase() === cercato);
+      return chiave ? chiave.slice(0, -3) : null;
     }
 
     function leggiArgomento() {

@@ -20,6 +20,7 @@ export function avviaRiferimenti() {
 
 export function aggiornaRiferimenti() {
   document.querySelectorAll(".riferimento").forEach((span) => {
+    if (span.dataset.file || span.classList.contains("riferimento-foglio")) return;
     if (span.dataset.calcolo) {
       const campo = document.querySelector(`#foglio .calcolo-testo[data-calcolo-id="${CSS.escape(span.dataset.calcolo)}"]`);
       if (!campo) {

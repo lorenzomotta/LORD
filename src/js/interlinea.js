@@ -5,7 +5,7 @@ import { celleTabellaSelezionate, cellaTabellaInModifica, impostaStileCella } fr
 
 const FASCE = "#intestazione-foglio, #pie-foglio";
 const SCELTE = [1, 1.15, 1.5, 2];
-const NON_TESTO = ["taglio-pagina", "blocco-tabella", "blocco-immagine", "blocco-forma", "interruzione"];
+const NON_TESTO = ["taglio-pagina", "blocco-tabella", "blocco-immagine", "blocco-forma", "interruzione", "titolo-indice", "voce-indice", "barra-indice"];
 
 export function avviaInterlinea() {
   document.addEventListener("selectionchange", () => {

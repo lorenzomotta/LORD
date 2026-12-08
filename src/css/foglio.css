@@ -251,6 +251,18 @@ body.cursore-sposta-immagine * {
   outline: none;
 }
 
+.didascalia[data-allinea="sinistra"] {
+  text-align: left;
+}
+
+.didascalia[data-allinea="destra"] {
+  text-align: right;
+}
+
+.didascalia[data-allinea="centro"] {
+  text-align: center;
+}
+
 .didascalia:empty::before {
   content: "Didascalia (facoltativa)";
   color: #9a9286;

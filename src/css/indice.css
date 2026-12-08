@@ -1,0 +1,110 @@
+/* Paragrafi INDICE e INDICE 2, e la pagina indice generata in cima. */
+
+.foglio > p[data-indice="1"],
+.vista-documento > p[data-indice="1"],
+.corpo-pagina > p[data-indice="1"],
+.misuratore > p[data-indice="1"] {
+  font-family: var(--stile-indice-font, "Calibri"), Carlito, "Segoe UI", sans-serif;
+  font-size: var(--stile-indice-dimensione, 14pt);
+  font-weight: var(--stile-indice-peso, 700);
+  font-style: var(--stile-indice-forma, normal);
+  color: var(--stile-indice-colore, #1c1915);
+  text-align: var(--stile-indice-allinea, left);
+  line-height: var(--stile-indice-interlinea, 1.15);
+  margin-top: var(--stile-indice-sopra, 10pt);
+  margin-bottom: var(--stile-indice-sotto, 4pt);
+}
+
+.foglio > p[data-indice="2"],
+.vista-documento > p[data-indice="2"],
+.corpo-pagina > p[data-indice="2"],
+.misuratore > p[data-indice="2"] {
+  font-family: var(--stile-indice2-font, "Calibri"), Carlito, "Segoe UI", sans-serif;
+  font-size: var(--stile-indice2-dimensione, 12pt);
+  font-weight: var(--stile-indice2-peso, 400);
+  font-style: var(--stile-indice2-forma, normal);
+  color: var(--stile-indice2-colore, #1c1915);
+  text-align: var(--stile-indice2-allinea, left);
+  line-height: var(--stile-indice2-interlinea, 1.15);
+  margin-top: var(--stile-indice2-sopra, 2pt);
+  margin-bottom: var(--stile-indice2-sotto, 2pt);
+}
+
+.foglio > p.titolo-indice,
+.vista-documento > p.titolo-indice,
+.corpo-pagina > p.titolo-indice,
+.misuratore > p.titolo-indice {
+  font-family: var(--stile-indice-font, "Calibri"), Carlito, "Segoe UI", sans-serif;
+  font-size: 18pt;
+  font-weight: 700;
+  font-style: normal;
+  color: var(--stile-indice-colore, #1c1915);
+  text-align: center;
+  line-height: 1.15;
+  margin-top: 0;
+  margin-bottom: 16pt;
+}
+
+.foglio > p.voce-indice,
+.vista-documento > p.voce-indice,
+.corpo-pagina > p.voce-indice,
+.misuratore > p.voce-indice {
+  display: block;
+  white-space: normal;
+}
+
+.foglio > p.voce-indice[data-indice="2"],
+.vista-documento > p.voce-indice[data-indice="2"],
+.corpo-pagina > p.voce-indice[data-indice="2"],
+.misuratore > p.voce-indice[data-indice="2"] {
+  margin-left: 12mm;
+}
+
+.barra-indice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin: 0 0 14pt;
+  padding: 8px 10px;
+  border: 1px solid #c5d5cb;
+  background: #f3f7f4;
+  color: #1f4d3a;
+  font-family: "Segoe UI", sans-serif;
+  font-size: 13px;
+  font-weight: 400;
+  font-style: normal;
+  line-height: 1.3;
+  user-select: none;
+}
+
+.barra-indice-nome {
+  font-weight: 700;
+}
+
+.barra-indice label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.barra-indice input[type="number"] {
+  width: 58px;
+  padding: 2px 4px;
+  border: 1px solid #9aab9f;
+  background: #fff;
+  color: #1c1915;
+  font: inherit;
+}
+
+.barra-indice input[type="checkbox"] {
+  margin: 0;
+}
+
+.foglio > p[data-generato="indice"] {
+  cursor: default;
+}
+
+body.mostra-struttura #foglio p[data-generato="indice"]::after {
+  content: none;
+}

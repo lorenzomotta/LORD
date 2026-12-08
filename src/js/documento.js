@@ -1,7 +1,7 @@
 // Apre, salva e ripristina la relazione. La bozza resta anche se chiudi la finestra.
 
 import { foglio } from "./editor.js";
-import { apriTesto, salvaByte } from "./file-disco.js";
+import { apriTestoConPercorso, salvaByteConPercorso } from "./file-disco.js";
 import { avvisa, conferma } from "./finestre.js";
 import { messaggio, segnaModifica } from "./modifiche.js";
 import { htmlIntestazione, htmlPie, impostaFasce } from "./fasce-foglio.js";
@@ -12,6 +12,11 @@ import { impostaStili, leggiStili } from "./stili-documento.js";
 import { aggiornaPosizioneNumero } from "./numeri-pagina.js";
 
 const CHIAVE = "relaziolore-bozza";
+let percorsoRelazione = "";
+
+export function percorsoFileAperto() {
+  return percorsoRelazione;
+}
 const FORMATI = {
   A3: [297, 420],
   A4: [210, 297],
@@ -304,6 +309,7 @@ async function nuova() {
   applicaFormatoVisivo();
   ricalcolaTutte();
   preparaForme();
+  percorsoRelazione = "";
   salvaBozza();
   messaggio("Foglio vuoto.");
 }
@@ -311,8 +317,13 @@ async function nuova() {
 async function salva() {
   try {
     const byte = new TextEncoder().encode(JSON.stringify(serializza(), null, 2));
-    const salvato = await salvaByte(`${nomeFile()}.lrd`, "lrd", "*.lrd", byte, "application/json");
-    messaggio(salvato ? "Relazione salvata." : "Salvataggio annullato.");
+    const salvato = await salvaByteConPercorso(`${nomeFile()}.lrd`, "lrd", "Relazione", byte, "application/json");
+    if (salvato === null) {
+      messaggio("Salvataggio annullato.");
+      return;
+    }
+    if (salvato) percorsoRelazione = salvato;
+    messaggio("Relazione salvata.");
   } catch (errore) {
     console.error(errore);
     await avvisa("Non sono riuscito a salvare il file.");
@@ -321,9 +332,10 @@ async function salva() {
 
 async function apri() {
   try {
-    const testo = await apriTesto("Relazione", ["lrd", "relazione"]);
-    if (!testo) return;
-    applica(JSON.parse(testo));
+    const aperto = await apriTestoConPercorso("Relazione", ["lrd", "relazione"]);
+    if (!aperto) return;
+    percorsoRelazione = aperto.percorso || "";
+    applica(JSON.parse(aperto.testo));
     salvaBozza();
     messaggio("Relazione aperta.");
   } catch {
@@ -354,4 +366,5 @@ function applica(dati) {
   ricalcolaTutte();
   preparaImmagini();
   preparaForme();
+  document.dispatchEvent(new CustomEvent("relazione-aperta"));
 }

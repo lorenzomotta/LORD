@@ -1,0 +1,97 @@
+.strato-foglio {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  flex-direction: column;
+  background: #e6e0d4;
+}
+
+.strato-foglio[hidden] {
+  display: none;
+}
+
+.strato-foglio-barra {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  background: #1f4d3a;
+  color: #f7f4ee;
+}
+
+.strato-foglio-barra button {
+  border: 0;
+  background: #f7f4ee;
+  color: #1c1915;
+  border-radius: 8px;
+  padding: 8px 12px;
+}
+
+.strato-foglio iframe {
+  flex: 1;
+  width: 100%;
+  border: 0;
+  background: #fffdf8;
+}
+
+.riferimento-foglio::before {
+  content: "▦ ";
+  font-size: 0.85em;
+}
+
+.riferimento-foglio.collegamento-vecchio,
+.blocco-intervallo-foglio.collegamento-vecchio {
+  background: #fff4d6;
+}
+
+.blocco-intervallo-foglio {
+  margin: 10pt 0 14pt;
+  max-width: 100%;
+}
+
+.blocco-intervallo-foglio figcaption {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+  color: #1f4d3a;
+  font-size: 12px;
+}
+
+.blocco-intervallo-foglio figcaption button {
+  border: 1px solid #d5cec0;
+  background: #fffdf8;
+  border-radius: 6px;
+  padding: 2px 8px;
+}
+
+.blocco-intervallo-foglio .azioni-intervallo {
+  display: flex;
+  gap: 6px;
+  flex: none;
+}
+
+.blocco-intervallo-foglio table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.blocco-intervallo-foglio td {
+  border: 1px solid #c9c1b3;
+  padding: 4px 6px;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.blocco-intervallo-foglio td.cella-errore {
+  color: #8f1d1d;
+  background: #fde8e8;
+}
+
+.blocco-intervallo-foglio.evidenziato {
+  outline: 2px solid #f0c36a;
+}

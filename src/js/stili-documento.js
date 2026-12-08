@@ -1,4 +1,4 @@
-// Stili del documento: Paragrafo, Titolo, Titolo 2, Titolo 3 e gli stili creati da te.
+// Stili del documento: Paragrafo, Titolo, Titolo 2, Titolo 3, INDICE, INDICE 2 e gli stili creati da te.
 // Si cambiano dalla finestra "Stili…", si salvano dentro la relazione e diventano stili veri in Word.
 
 import { foglio } from "./editor.js";
@@ -11,15 +11,19 @@ const BASE = {
   h1: { font: "Calibri", dimensione: 22, grassetto: true, corsivo: false, colore: "#1c1915", allinea: "left", interlinea: 1.15, sopra: 0, sotto: 12 },
   h2: { font: "Calibri", dimensione: 16, grassetto: true, corsivo: false, colore: "#1c1915", allinea: "left", interlinea: 1.15, sopra: 12, sotto: 8 },
   h3: { font: "Calibri", dimensione: 14, grassetto: true, corsivo: false, colore: "#1c1915", allinea: "left", interlinea: 1.15, sopra: 10, sotto: 6 },
+  indice: { font: "Calibri", dimensione: 14, grassetto: true, corsivo: false, colore: "#1c1915", allinea: "left", interlinea: 1.15, sopra: 10, sotto: 4 },
+  indice2: { font: "Calibri", dimensione: 12, grassetto: false, corsivo: false, colore: "#1c1915", allinea: "left", interlinea: 1.15, sopra: 2, sotto: 2 },
 };
 const NOMI = Object.keys(BASE);
-const ETICHETTE = { p: "Paragrafo", h1: "Titolo", h2: "Titolo 2", h3: "Titolo 3" };
+const ETICHETTE = { p: "Paragrafo", h1: "Titolo", h2: "Titolo 2", h3: "Titolo 3", indice: "INDICE", indice2: "INDICE 2" };
 const ALLINEAMENTI = ["left", "center", "right", "justify"];
 // Gli stili personali nelle tendine hanno il valore "stile:<id>", per non confondersi con P, H1…
 const PREFISSO = "stile:";
 const TENDINE = ["stile-paragrafo", "menu-testo-stile"];
 
 let stili = copiaBase();
+// L'ultimo punto del foglio, prima che il clic sulla tendina sposti il cursore.
+let ultimoRange = null;
 
 export function avviaStiliDocumento() {
   const finestra = document.getElementById("finestra-stili");
@@ -41,6 +45,13 @@ export function avviaStiliDocumento() {
   document.addEventListener("keydown", (evento) => {
     if (evento.key === "Escape" && !finestra.hidden) finestra.hidden = true;
   });
+  document.addEventListener("pointerdown", (evento) => {
+    if (!foglio.contains(evento.target)) ricordaSelezione();
+  }, true);
+  document.addEventListener("pointerup", (evento) => {
+    if (foglio.contains(evento.target)) ricordaSelezione();
+  }, true);
+  foglio.addEventListener("keyup", () => ricordaSelezione());
   document.addEventListener("selectionchange", () => {
     const valore = stileCorrente();
     if (valore) document.getElementById("stile-paragrafo").value = valore;
@@ -72,6 +83,10 @@ export function impostaStili(salvati) {
 
 // Dalla tendina "Paragrafo / Titolo / …" della barra e del menu del tasto destro.
 export function applicaStileParagrafo(valore) {
+  if (valore === "INDICE" || valore === "INDICE2") {
+    applicaComeIndice(valore === "INDICE" ? "1" : "2");
+    return;
+  }
   const selezione = window.getSelection();
   if (!selezione?.rangeCount || !foglio.contains(selezione.anchorNode)) {
     if (!valore.startsWith(PREFISSO)) document.execCommand("formatBlock", false, valore);
@@ -79,7 +94,11 @@ export function applicaStileParagrafo(valore) {
   }
   if (!valore.startsWith(PREFISSO)) {
     document.execCommand("formatBlock", false, valore);
-    paragrafiSelezionati(window.getSelection().getRangeAt(0)).forEach((blocco) => blocco.removeAttribute("data-stile"));
+    paragrafiSelezionati(window.getSelection().getRangeAt(0)).forEach((blocco) => {
+      blocco.removeAttribute("data-stile");
+      delete blocco.dataset.indice;
+    });
+    document.dispatchEvent(new CustomEvent("indice-aggiorna"));
     return;
   }
   const id = valore.slice(PREFISSO.length);
@@ -87,8 +106,88 @@ export function applicaStileParagrafo(valore) {
   const titoli = paragrafiSelezionati(selezione.getRangeAt(0)).some((blocco) => /^H[1-6]$/.test(blocco.tagName));
   if (titoli) document.execCommand("formatBlock", false, "P");
   paragrafiSelezionati(window.getSelection().getRangeAt(0)).forEach((blocco) => {
-    if (blocco.tagName === "P" || blocco.tagName === "DIV") blocco.dataset.stile = id;
+    if (blocco.dataset.generato === "indice") return;
+    if (blocco.tagName === "P" || blocco.tagName === "DIV") {
+      blocco.dataset.stile = id;
+      delete blocco.dataset.indice;
+    }
   });
+  document.dispatchEvent(new CustomEvent("indice-aggiorna"));
+}
+
+// INDICE e INDICE 2 restano paragrafi normali, con un segno che la pagina indice legge.
+function applicaComeIndice(livello) {
+  const range = rangePerIndice();
+  if (!range) return;
+  const blocchi = blocchiDelRange(range);
+  if (!blocchi.length) return;
+  const titoli = blocchi.some((blocco) => /^H[1-6]$/.test(blocco.tagName));
+  if (titoli) {
+    const selezione = window.getSelection();
+    selezione.removeAllRanges();
+    selezione.addRange(range);
+    document.execCommand("formatBlock", false, "P");
+    const dopo = window.getSelection();
+    const aggiornati = dopo?.rangeCount ? blocchiDelRange(dopo.getRangeAt(0)) : blocchi;
+    (aggiornati.length ? aggiornati : blocchi).forEach((blocco) => segnaIndice(blocco, livello));
+  } else {
+    blocchi.forEach((blocco) => segnaIndice(blocco, livello));
+  }
+  document.dispatchEvent(new CustomEvent("indice-aggiorna"));
+}
+
+function ricordaSelezione() {
+  const selezione = window.getSelection();
+  if (!selezione?.rangeCount || !foglio.contains(selezione.anchorNode)) return;
+  const elemento = selezione.anchorNode.nodeType === 1 ? selezione.anchorNode : selezione.anchorNode.parentElement;
+  if (elemento?.closest("[data-generato='indice']")) return;
+  ultimoRange = selezione.getRangeAt(0).cloneRange();
+}
+
+function rangePerIndice() {
+  const selezione = window.getSelection();
+  const corrente = selezione?.rangeCount ? selezione.getRangeAt(0) : null;
+  const buono = (range) => {
+    if (!range?.startContainer?.isConnected || !foglio.contains(range.startContainer)) return false;
+    const elemento = range.startContainer.nodeType === 1 ? range.startContainer : range.startContainer.parentElement;
+    return !elemento?.closest("[data-generato='indice']");
+  };
+  // Un clic sulla tendina lascia spesso il cursore vuoto all'inizio: vale l'ultimo punto vero.
+  if (buono(corrente) && (!corrente.collapsed || !buono(ultimoRange))) return corrente;
+  if (buono(ultimoRange)) return ultimoRange;
+  return buono(corrente) ? corrente : null;
+}
+
+function blocchiDelRange(range) {
+  const inizio = bloccoTesto(range.startContainer);
+  const fine = bloccoTesto(range.endContainer) || inizio;
+  if (!inizio) return [];
+  if (inizio === fine) return [inizio];
+  if (inizio.parentElement !== fine.parentElement) return [inizio, fine];
+  const blocchi = [];
+  for (let blocco = inizio; blocco; blocco = blocco.nextElementSibling) {
+    const testo = bloccoTesto(blocco);
+    if (testo && testo === blocco) blocchi.push(blocco);
+    if (blocco === fine) break;
+  }
+  return blocchi.length ? blocchi : [inizio];
+}
+
+function bloccoTesto(nodo) {
+  const elemento = nodo?.nodeType === 1 ? nodo : nodo?.parentElement;
+  if (!elemento || !foglio.contains(elemento) || elemento.closest("[data-generato='indice']")) return null;
+  const blocco = elemento.closest("p, li, h1, h2, h3, h4, h5, h6, div");
+  if (!blocco || blocco === foglio) return null;
+  if (blocco.classList.contains("blocco-tabella") || blocco.classList.contains("blocco-immagine") || blocco.classList.contains("blocco-forma") || blocco.classList.contains("blocco-intervallo-foglio") || blocco.classList.contains("interruzione") || blocco.classList.contains("taglio-pagina") || blocco.classList.contains("barra-indice")) {
+    return elemento.closest("p, li, h1, h2, h3");
+  }
+  return blocco;
+}
+
+function segnaIndice(blocco, livello) {
+  if (!blocco || blocco.dataset.generato === "indice") return;
+  blocco.removeAttribute("data-stile");
+  blocco.dataset.indice = livello;
 }
 
 // Il valore da mostrare nella tendina per il paragrafo dove si trova il cursore.
@@ -98,6 +197,8 @@ export function stileCorrente() {
   if (!elemento || !foglio.contains(elemento) || elemento.closest("td, input, textarea, select")) return null;
   const blocco = elemento.closest("h1, h2, h3, p, div, li");
   if (!blocco || blocco === foglio) return "P";
+  if (blocco.dataset.indice === "1") return "INDICE";
+  if (blocco.dataset.indice === "2") return "INDICE2";
   if (/^H[1-3]$/.test(blocco.tagName)) return blocco.tagName;
   const id = blocco.dataset.stile;
   if (id && stili.personali.some((stile) => stile.id === id)) return `${PREFISSO}${id}`;
@@ -132,14 +233,18 @@ export function stiliPerWord(docx) {
       heading2: converti(stili.h2),
       heading3: converti(stili.h3),
     },
-    paragraphStyles: stili.personali.map((stile) => ({
-      id: idWord(stile.id),
-      name: stile.nome,
-      basedOn: "Normal",
-      next: idWord(stile.id),
-      quickFormat: true,
-      ...converti(stile),
-    })),
+    paragraphStyles: [
+      { id: "Indice", name: "INDICE", basedOn: "Normal", next: "Indice", quickFormat: true, ...converti(stili.indice) },
+      { id: "Indice2", name: "INDICE 2", basedOn: "Normal", next: "Indice2", quickFormat: true, ...converti(stili.indice2) },
+      ...stili.personali.map((stile) => ({
+        id: idWord(stile.id),
+        name: stile.nome,
+        basedOn: "Normal",
+        next: idWord(stile.id),
+        quickFormat: true,
+        ...converti(stile),
+      })),
+    ],
   };
 }
 

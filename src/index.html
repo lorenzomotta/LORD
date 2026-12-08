@@ -12,6 +12,7 @@
     <link rel="stylesheet" href="./css/numeri-pagina.css" />
     <link rel="stylesheet" href="./css/foglio.css" />
     <link rel="stylesheet" href="./css/stili-documento.css" />
+    <link rel="stylesheet" href="./css/indice.css" />
     <link rel="stylesheet" href="./css/pagine-foglio.css" />
     <link rel="stylesheet" href="./css/fasce-foglio.css" />
     <link rel="stylesheet" href="./css/tabelle.css" />
@@ -22,6 +23,7 @@
     <link rel="stylesheet" href="./css/punta-cella.css" />
     <link rel="stylesheet" href="./css/trascina-celle.css" />
     <link rel="stylesheet" href="./css/collega-cella.css" />
+    <link rel="stylesheet" href="./css/collega-foglio.css" />
     <link rel="stylesheet" href="./css/zoom-pagina.css" />
     <link rel="stylesheet" href="./css/menu-pagina.css" />
     <link rel="stylesheet" href="./css/menu-testo.css" />
@@ -50,6 +52,8 @@
           <button id="btn-nuovo" type="button">Nuovo</button>
           <button id="btn-apri" type="button">Apri</button>
           <button id="btn-salva" type="button">Salva</button>
+          <button id="btn-foglio-calcolo" type="button" title="Apre il foglio di calcolo, un file a parte con le formule">Foglio di calcolo</button>
+          <button id="btn-aggiorna-foglio" type="button" title="Rilegge i numeri collegati al foglio di calcolo">Aggiorna dal foglio</button>
           <button id="btn-anteprima" type="button" class="primario">Anteprima</button>
           <button id="btn-docx" type="button" class="primario">Esporta DOCX</button>
         </div>
@@ -158,6 +162,8 @@
             <option value="H1">Titolo</option>
             <option value="H2">Titolo 2</option>
             <option value="H3">Titolo 3</option>
+            <option value="INDICE">INDICE</option>
+            <option value="INDICE2">INDICE 2</option>
           </select>
           <button id="btn-stili" class="icona" type="button" title="Stili: cambia l'aspetto di Paragrafo, Titolo, Titolo 2 e Titolo 3 in tutto il documento" aria-label="Stili">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 4v16M17 4v16M19 4H9.5a4.5 4.5 0 0 0 0 9H13" /></svg>
@@ -218,6 +224,7 @@
           <button id="btn-riferimento" class="icona" type="button" title="Collega una cella o un calcolo, così il valore compare nel testo" aria-label="Collega cella o calcolo">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" /></svg>
           </button>
+          <button id="btn-dal-foglio" type="button" title="Collega una cella o un gruppo di celle da un foglio di calcolo salvato a parte">Dal foglio</button>
           <button id="btn-calcolo-testo" class="icona" type="button" title="Inserisci un calcolo nel testo" aria-label="Calcolo nel testo">fx</button>
         </div>
 
@@ -312,7 +319,7 @@
           <li>Mentre scrivi vedi le pagine una sotto l’altra, con uno stacco in mezzo. Il tasto destro sul testo apre grassetto, carattere, colori, allineamento e <strong>Commento</strong>. Il tasto destro sul bordo della pagina (la fascia bianca intorno al testo) apre formato, larghezza, altezza e margini.</li>
           <li>In cima a ogni pagina c’è l’<strong>intestazione</strong>, in fondo il <strong>piè di pagina</strong>. Quello che scrivi lì si ripete su tutte le pagine, in anteprima e in Word. Se il testo non entra, allarga quel margine. <strong>Dal bordo alto</strong>, nel menu Pagina, dice quanti millimetri lasciare tra il bordo alto della pagina e l’intestazione.</li>
           <li>In una cella puoi scrivere testo, numeri oppure una formula: <code>=SOMMA(A1:A4)</code>, <code>=A1+B1</code>, <code>=MEDIA(A1:A4)</code>. Con <code>=SE(A1&gt;10;&quot;alto&quot;;&quot;basso&quot;)</code> la cella scrive il primo risultato se la condizione è vera, altrimenti il secondo. I confronti sono <code>&gt;</code> <code>&lt;</code> <code>&gt;=</code> <code>&lt;=</code> <code>=</code> <code>&lt;&gt;</code>. Il pulsante <strong>Formule</strong> mostra esempi; <strong>fx Aiuto formula</strong> ti guida nella scelta e nella compilazione. In ogni argomento puoi premere <strong>fx</strong> per aprire un altro aiuto e comporre una funzione annidata.</li>
-          <li>Il pulsante <strong>Stili…</strong> cambia l’aspetto di Paragrafo, Titolo, Titolo 2 e Titolo 3 in tutto il documento: carattere, dimensione, colore, allineamento, interlinea e spazi. Con <strong>Nuovo stile…</strong> ne crei di tuoi (per esempio “Nota” o “Citazione”), che poi trovi nella tendina Paragrafo. Gli stili si salvano con la relazione e in Word diventano stili veri.</li>
+          <li>Il pulsante <strong>Stili…</strong> cambia l’aspetto di Paragrafo, Titolo, Titolo 2, Titolo 3, <strong>INDICE</strong> e <strong>INDICE 2</strong>. <strong>INDICE</strong> mette quel testo nella pagina in cima. Se nello stesso paragrafo scrivi anche <strong>a)</strong> e <strong>b)</strong>, ogni punto va a capo: a) e b) restano sotto Art. 1. Sulla pagina indice regoli <strong>Altezza</strong>, <strong>Grassetto</strong>, <strong>Corsivo</strong> e <strong>Inizio</strong> (i millimetri da cui partono le righe).</li>
           <li>Il tasto destro sul quadrato in alto a sinistra della tabella, dove si incontrano lettere e numeri, apre codice, titolo, bordi, posizione nel foglio, riga totali ed elimina.</li>
           <li><strong>Riga totali</strong> chiede quali colonne sommare e resta sempre in fondo.</li>
           <li>Clicca la lettera (A, B, C…) o il numero di riga per scegliere tutta la colonna o la riga: da lì imposti i millimetri, la nascondi o cambi il carattere e lo sfondo. Trascina la lettera o il numero per spostarla. Un clic sulla tabella mostra i quadratini: il bordino stringe una colonna o una riga, il bordo destro cambia la larghezza, quello in basso l’altezza, il quadratino in basso a destra rimpicciolisce o ingrandisce tutta la tabella insieme, lettere comprese.</li>
@@ -320,11 +327,12 @@
           <li>Trascina il mouse sulle celle per selezionarle insieme e formattarle tutte. <strong>Unisci</strong> le fa diventare una sola (resta il testo di quella in alto a sinistra). <strong>Separa</strong> le divide di nuovo.</li>
           <li>Il <strong>quadratino</strong> in basso a destra della selezione riempie le celle vicine: trascinalo in giù o di lato. Le formule si adattano (=A1 diventa =A2) e due numeri in fila continuano la serie (1, 2 → 3, 4…). Trascinando il <strong>bordo</strong> della selezione sposti il contenuto altrove. Esc annulla.</li>
           <li>I decimali usano la virgola: <code>1,5</code>. Per unire più parti usa il punto e virgola: <code>=SOMMA(A1:A3;10)</code>.</li>
-          <li>Ogni tabella ha un codice unico, per esempio <code>Tabella1</code>. Nel testo scrivi <code>=Tabella1.C2</code> e poi uno spazio: il valore resta collegato. Più comodo: clicca nel testo, premi <strong>Collega cella</strong> e poi clicca la cella nella tabella. Con <strong>fx</strong> inserisci anche un calcolo nel testo, per esempio <code>(3,20+2,50)/2</code>: vedrai l’espressione e il risultato aggiornato. Per riutilizzare solo il risultato altrove, premi <strong>Collega cella</strong> e clicca sul calcolo.</li>
-          <li>Le immagini si inseriscono col pulsante oppure con <strong>Ctrl+V</strong>. Un clic sulla foto mostra i quadratini: trascinali per cambiare larghezza o altezza. La foto si sposta trascinandola. Il tasto destro apre la barra: misure, posizione, davanti e dietro.</li>
+          <li>Ogni tabella ha un codice unico, per esempio <code>Tabella1</code>. Nel testo scrivi <code>=Tabella1.C2</code> e poi uno spazio: il valore resta collegato. Più comodo: clicca nel testo, premi <strong>Collega cella</strong> e poi clicca la cella nella tabella. Con <strong>fx</strong> inserisci un calcolo nel testo e gli dai un nome, per esempio <code>CostoOra</code>. In un altro campo formula clicca quel calcolo: vedi il numero, non il nome. Se cambi il primo, il secondo si aggiorna. Per riutilizzare solo il risultato altrove, premi <strong>Collega cella</strong> e clicca sul calcolo.</li>
+          <li>Le immagini si inseriscono col pulsante oppure con <strong>Ctrl+V</strong>. Un clic sulla foto mostra i quadratini: trascinali per cambiare larghezza o altezza. La foto si sposta trascinandola. Il tasto destro apre la barra: misure, posizione, davanti e dietro. <strong>Didascalia</strong> nella stessa barra sceglie sinistra, centro o destra: vale solo per la scritta sotto la foto, non per il testo che viene dopo.</li>
           <li>Il pulsante <strong>Forme</strong> inserisce una linea, una freccia, un rettangolo, un rettangolo con gli angoli tondi, un cerchio, un’ellisse, un poligono o un fumetto. Nel fumetto clicca al centro e scrivi: le parole restano nel disegno, anche in Word. Il poligono parte con 5 lati: nella barra, <strong>Lati</strong> dice quanti ne vuoi, da 3 a 24. Un clic mostra un pallino su ogni vertice e puoi trascinarlo dove vuoi. Se cambi il numero di lati, torna una forma regolare. La forma sta sopra al testo, alle tabelle e ai margini: trascinala in qualsiasi punto del foglio. Il tasto destro sulla forma apre la barra: bordo, sfondo, spessore, linea, gradi, ordine ed elimina. In <strong>Linea</strong> scegli continua, trattini o punti: stretti, medi e larghi cambiano lo spazio. Nel menu <strong>Ordine</strong> trovi <strong>Porta sopra</strong>, <strong>Porta sotto</strong>, <strong>Sopra a tutto</strong> e <strong>Sotto a tutto</strong>. <strong>Sotto a tutto</strong> mette la forma dietro al testo: il colore resta pieno e il testo, la tabella o la foto ci stanno sopra, come un buco nel colore, anche senza trasparenza. Per riprenderla clicca il colore, anche dove c’è scritto sopra: si seleziona e la puoi spostare. La tabella e la foto restano cliccabili. Su rettangolo, angoli tondi, cerchio, ellisse e fumetto la levetta <strong>Trasparenza</strong> lascia il colore, ma fa vedere il testo sotto: più la sposti a destra, più si vede. Un clic mostra i quadratini: a destra e a sinistra allungano la forma e l’altro lato resta fermo, in basso cambia l’altezza, l’angolo ingrandisce tutto. I tre pallini ruotano. Quello sopra gira la forma sul posto. Quello alla fine gira la forma e l’inizio resta fermo; quello all’inizio gira e la fine resta ferma. Con Maiusc i gradi vanno di 15 in 15, oppure scrivi i gradi nella barra (90 è un quarto di giro). Con Maiusc i gradi vanno di 15 in 15. <strong>Elimina</strong> la toglie.</li>
           <li>Le prime icone della barra sono <strong>Taglia</strong>, <strong>Copia</strong>, <strong>Incolla</strong> e <strong>Copia formato</strong> (il pennello): metti il cursore sul testo che ti piace, premi il pennello e seleziona il testo da cambiare. Doppio clic sul pennello per usarlo più volte, <strong>Esc</strong> per finire.</li>
           <li><strong>Righello e tabulazioni</strong>: il tasto <strong>Tab</strong> salta al prossimo punto del righello. Scegli il tipo col quadratino a sinistra del righello (a sinistra, al centro, a destra, decimale), poi clicca sul righello per mettere la tabulazione nel paragrafo dove sta il cursore. Trascinala per spostarla, trascinala fuori dal righello per toglierla. I <strong>rientri</strong> si trascinano: triangolo in alto per la prima riga, triangolo in basso per l’inizio delle altre righe, quadratino per spostare tutto il paragrafo, triangolo a destra per la fine del paragrafo. A sinistra della pagina c’è il <strong>righello verticale</strong>: lo zero è il margine alto e i numeri sono i centimetri. Trascina la <strong>lineetta verde</strong> sul confine tra grigio e bianco: in alto cambi i margini sinistro e destro, a sinistra i margini alto e basso. Esc annulla.</li>
+          <li><strong>Foglio di calcolo</strong> è un file a parte (<code>.lrx</code>), con più fogli e le stesse formule. Non sostituisce le tabelle della relazione. Nel foglio, <strong>Inserisci nella relazione</strong> mette nel testo la cella selezionata, oppure il gruppo di celle. <strong>Dal foglio</strong> fa la stessa cosa partendo dal punto in cui stavi scrivendo. Sull’intervallo inserito, <strong>Modifica</strong> riapre il foglio proprio su quelle celle. <strong>Aggiorna dal foglio</strong> rilegge i numeri. Tieni il foglio e le relazioni nella stessa cartella, così il collegamento resta valido se sposti la cartella.</li>
           <li><strong>Salva</strong> tiene il lavoro modificabile. <strong>Esporta DOCX</strong> crea il file Word.</li>
         </ul>
       </details>
@@ -420,6 +428,8 @@
           <option value="H1">Titolo</option>
           <option value="H2">Titolo 2</option>
           <option value="H3">Titolo 3</option>
+          <option value="INDICE">INDICE</option>
+          <option value="INDICE2">INDICE 2</option>
         </select>
       </label>
       <label class="voce-testo">Interlinea
@@ -671,6 +681,8 @@
             <option value="h1">Titolo</option>
             <option value="h2">Titolo 2</option>
             <option value="h3">Titolo 3</option>
+            <option value="indice">INDICE</option>
+            <option value="indice2">INDICE 2</option>
           </select>
         </label>
         <button id="stili-nuovo" type="button" title="Crea uno stile tuo, partendo dal Paragrafo">Nuovo stile…</button>
@@ -745,6 +757,13 @@
     </div>
 
     <div id="anteprima" class="anteprima nascosta"></div>
+    <div id="strato-foglio" class="strato-foglio" hidden>
+      <div class="strato-foglio-barra">
+        <span>Foglio di calcolo</span>
+        <button id="chiudi-foglio" type="button">Torna alla relazione</button>
+      </div>
+      <iframe id="finestra-foglio" title="Foglio di calcolo"></iframe>
+    </div>
     <input id="file-immagine" type="file" accept="image/*" hidden />
 
     <script type="module" src="./js/main.js"></script>

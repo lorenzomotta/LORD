@@ -5,6 +5,8 @@ import { segnaModifica } from "./modifiche.js";
 import { applicaInterlinea, interlineaCorrente } from "./interlinea.js";
 import { applicaSpazioDopo, spazioCorrente } from "./spazio-paragrafi.js";
 import { applicaStileParagrafo, stileCorrente } from "./stili-documento.js";
+import { allineaDidascaliaSeCursore } from "./immagini.js";
+import { eseguiFormato } from "./formato.js";
 
 const ZONE = "#foglio, #intestazione-foglio, #pie-foglio";
 const ESCLUSI = "td[data-cella], .blocco-immagine, .blocco-forma, .blocco-tabella, input, textarea, select, button";
@@ -34,7 +36,7 @@ export function avviaMenuTesto() {
     const bottone = evento.target.closest("[data-comando]");
     if (!bottone) return;
     ripristina();
-    document.execCommand(bottone.dataset.comando, false, null);
+    if (!allineaDidascaliaSeCursore(bottone.dataset.comando)) eseguiFormato(bottone.dataset.comando);
     segnaModifica();
     aggiornaStato();
   });
@@ -131,7 +133,7 @@ function leggiSelezione() {
 
 function ripristina() {
   if (!memoria) return;
-  memoria.zona.focus();
+  memoria.zona.focus({ preventScroll: true });
   const selezione = window.getSelection();
   selezione.removeAllRanges();
   selezione.addRange(memoria.range);

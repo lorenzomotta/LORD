@@ -219,6 +219,8 @@ function paragrafoDocx(elemento, docx, extra = {}) {
   if (elemento.tagName === "H3") opzioni.heading = docx.HeadingLevel.HEADING_3;
   const stilePersonale = stileWordDi(elemento);
   if (stilePersonale) opzioni.style = stilePersonale;
+  if (elemento.dataset?.indice === "1") opzioni.style = "Indice";
+  if (elemento.dataset?.indice === "2") opzioni.style = "Indice2";
   if (extra.bullet) opzioni.bullet = { level: 0 };
   if (extra.reference) opzioni.numbering = { reference: extra.reference, level: 0 };
   const rientro = rientriWord(elemento);
@@ -415,10 +417,11 @@ async function immagineDocx(figura, docx) {
       console.error(errore);
     }
   }
-  const didascalia = figura.querySelector("figcaption")?.textContent?.trim();
+  const elementoDidascalia = figura.querySelector("figcaption");
+  const didascalia = elementoDidascalia?.textContent?.trim();
   if (didascalia) {
-    const modoDidascalia = figura.dataset.allinea || "sinistra";
-    const allineaDidascalia = modoDidascalia === "destra" ? docx.AlignmentType.RIGHT : modoDidascalia === "centro" ? docx.AlignmentType.CENTER : docx.AlignmentType.LEFT;
+    const modoDidascalia = elementoDidascalia.dataset.allinea || "centro";
+    const allineaDidascalia = modoDidascalia === "destra" ? docx.AlignmentType.RIGHT : modoDidascalia === "sinistra" ? docx.AlignmentType.LEFT : docx.AlignmentType.CENTER;
     blocchi.push(
       new docx.Paragraph({
         alignment: allineaDidascalia,

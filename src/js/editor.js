@@ -19,7 +19,7 @@ export function avviaEditor() {
   });
 
   foglio.addEventListener("dblclick", (evento) => {
-    if (evento.target.closest(".blocco-tabella, .blocco-immagine, .blocco-forma, .calcolo-testo, .interruzione, button, input, select, textarea")) return;
+    if (evento.target.closest(".blocco-tabella, .blocco-intervallo-foglio, .blocco-immagine, .blocco-forma, .calcolo-testo, .interruzione, button, input, select, textarea")) return;
     const punto = document.caretPositionFromPoint?.(evento.clientX, evento.clientY);
     let range;
     if (punto) {
@@ -101,7 +101,7 @@ export function salvaCursore() {
 }
 
 export function ripristinaCursore(range) {
-  foglio.focus();
+  foglio.focus({ preventScroll: true });
   if (!range) return;
   const selezione = window.getSelection();
   selezione.removeAllRanges();
@@ -124,7 +124,7 @@ export function inserisciBlocco(nodo) {
   const range = selezione.getRangeAt(0);
   if (!range.collapsed) range.deleteContents();
 
-  const speciale = elementoDi(selezione.anchorNode)?.closest(".blocco-tabella, .blocco-immagine, .blocco-forma, .interruzione");
+  const speciale = elementoDi(selezione.anchorNode)?.closest(".blocco-tabella, .blocco-intervallo-foglio, .blocco-immagine, .blocco-forma, .interruzione");
   if (speciale && foglio.contains(speciale)) {
     const vuoto = paragrafoVuoto();
     speciale.after(nodo);
@@ -195,7 +195,7 @@ function haTestoVisibile(elemento) {
 
 function bloccoTestoPiuVicino(x, y) {
   const blocchi = [...foglio.querySelectorAll("p, h1, h2, h3, h4, h5, h6")]
-    .filter((blocco) => !blocco.closest(".blocco-tabella, .blocco-immagine, .blocco-forma, .interruzione"));
+    .filter((blocco) => blocco.dataset.generato !== "indice" && !blocco.closest(".blocco-tabella, .blocco-intervallo-foglio, .blocco-immagine, .blocco-forma, .interruzione"));
   if (!blocchi.length) return null;
 
   return blocchi.reduce((piuVicino, blocco) => {

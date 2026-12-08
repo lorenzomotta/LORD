@@ -69,6 +69,25 @@
   font-size: 13px;
 }
 
+.inserimenti-formula p {
+  margin: 4px 0 8px;
+  font-size: 13px;
+}
+
+.inserimenti-voci {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.inserimenti-voci button {
+  border: 1px solid #d5cec0;
+  background: #f7f4ee;
+  border-radius: 8px;
+  padding: 6px 8px;
+}
+
 .finestra-azioni {
   display: flex;
   justify-content: flex-end;
