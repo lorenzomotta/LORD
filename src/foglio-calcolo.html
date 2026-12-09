@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Foglio di calcolo</title>
     <link rel="stylesheet" href="./css/foglio-calcolo.css" />
+    <link rel="stylesheet" href="./css/formato-celle.css" />
   </head>
   <body>
     <div class="foglio-app">
@@ -34,6 +35,79 @@
         <input id="campo-formula" type="text" spellcheck="false" autocomplete="off" aria-label="Contenuto della cella" placeholder="Scrivi un testo, un numero oppure =SOMMA(A1:A4)" />
       </div>
 
+      <div class="barra-formato" id="barra-formato">
+        <div class="gruppo-formato" role="group" aria-label="Carattere">
+          <button type="button" id="fmt-grassetto" class="fmt-grassetto" title="Grassetto">G</button>
+          <button type="button" id="fmt-corsivo" class="fmt-corsivo" title="Corsivo">C</button>
+          <button type="button" id="fmt-sottolineato" class="fmt-sottolineato" title="Sottolineato">S</button>
+          <button type="button" id="fmt-acapo" title="Manda il testo a capo nella cella">A capo</button>
+          <label class="fmt-etichetta">Grandezza
+            <select id="fmt-dimensione" aria-label="Grandezza del testo">
+              <option value="">Normale</option>
+              <option value="10">10</option>
+              <option value="11">11</option>
+              <option value="12">12</option>
+              <option value="13">13</option>
+              <option value="14">14</option>
+              <option value="16">16</option>
+              <option value="18">18</option>
+              <option value="20">20</option>
+              <option value="24">24</option>
+            </select>
+          </label>
+        </div>
+        <div class="gruppo-formato" role="group" aria-label="Allineamento">
+          <button type="button" id="fmt-sinistra" title="Allinea a sinistra">Sinistra</button>
+          <button type="button" id="fmt-centro" title="Allinea al centro">Centro</button>
+          <button type="button" id="fmt-destra" title="Allinea a destra">Destra</button>
+        </div>
+        <div class="gruppo-formato" role="group" aria-label="Colori">
+          <label class="fmt-etichetta">Testo
+            <input id="fmt-colore" type="color" value="#1c1915" aria-label="Colore del testo" />
+          </label>
+          <button type="button" id="fmt-colore-togli" title="Torna al colore normale del testo">Togli colore</button>
+          <label class="fmt-etichetta">Sfondo
+            <input id="fmt-sfondo" type="color" value="#fff3c4" aria-label="Colore di sfondo" />
+          </label>
+          <button type="button" id="fmt-sfondo-togli" title="Togli il colore di sfondo">Togli sfondo</button>
+        </div>
+        <div class="gruppo-formato" role="group" aria-label="Bordi">
+          <label class="fmt-etichetta">Bordi
+            <select id="fmt-bordo" aria-label="Bordi delle celle">
+              <option value="">Scegli un bordo…</option>
+              <option value="tutti">Tutti i lati</option>
+              <option value="cornice">Solo il contorno</option>
+              <option value="sotto">Solo sotto</option>
+              <option value="nessuno">Togli i bordi</option>
+            </select>
+          </label>
+        </div>
+        <div class="gruppo-formato" role="group" aria-label="Unire celle">
+          <button type="button" id="fmt-unisci" title="Unisce le celle selezionate">Unisci</button>
+          <button type="button" id="fmt-dividi" title="Separa le celle unite">Dividi</button>
+        </div>
+        <div class="gruppo-formato" role="group" aria-label="Formato del numero">
+          <label class="fmt-etichetta">Formato
+            <select id="fmt-tipo" aria-label="Formato del contenuto">
+              <option value="">Generale</option>
+              <option value="numero">Numero</option>
+              <option value="euro">Euro</option>
+              <option value="percento">Percentuale</option>
+              <option value="testo">Testo</option>
+            </select>
+          </label>
+          <button type="button" id="fmt-dec-meno" title="Un decimale in meno">− decimali</button>
+          <button type="button" id="fmt-dec-piu" title="Un decimale in più">+ decimali</button>
+          <span id="fmt-decimali-testo" class="fmt-decimali-testo"></span>
+        </div>
+        <div class="gruppo-formato" role="group" aria-label="Larghezza e altezza">
+          <button type="button" id="fmt-col-stretta" title="Stringi le colonne selezionate">Stringi colonna</button>
+          <button type="button" id="fmt-col-larga" title="Allarga le colonne selezionate">Allarga colonna</button>
+          <button type="button" id="fmt-riga-bassa" title="Abbassa le righe selezionate">Abbassa riga</button>
+          <button type="button" id="fmt-riga-alta" title="Alza le righe selezionate">Alza riga</button>
+        </div>
+      </div>
+
       <div class="griglia-scorrimento" id="griglia-scorrimento">
         <table id="griglia" class="griglia"></table>
       </div>
@@ -59,6 +133,7 @@
           <code>=Foglio2.A1</code>
         </p>
         <p>I decimali usano la virgola: <code>1,5</code>. Invio scende, Tab va a destra. Il nome del foglio (per esempio Foglio1) serve se una formula legge un altro foglio.</p>
+        <p>Per la forma delle celle usa la barra sopra la griglia. Trascina il bordo dell'intestazione (la lettera o il numero) per allargare o stringere. La percentuale mostra 0,25 come 25%.</p>
       </details>
 
       <footer id="stato-foglio" class="stato-foglio">Pronto. Questo foglio è un file a parte: le relazioni possono collegarne le celle.</footer>

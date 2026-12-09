@@ -1,7 +1,18 @@
 // Il file del foglio di calcolo (.lrx): fogli, celle e formule.
 // È separato dalla relazione. Più relazioni possono leggere lo stesso file.
 
-import { analizzaIndirizzo, calcolaTutte, lettereDaColonna, testoRisultato } from "./formule.js";
+import {
+  ALTEZZA_MAX,
+  ALTEZZA_MIN,
+  LARGHEZZA_MAX,
+  LARGHEZZA_MIN,
+  numeroDi,
+  pulisciFormato,
+  pulisciMisure,
+  pulisciUnioni,
+  testoFormattato,
+} from "./formato-celle.js";
+import { analizzaIndirizzo, calcolaTutte, lettereDaColonna } from "./formule.js";
 
 const NOME = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const CHIAVE_APERTO = "lord-foglio-aperto";
@@ -20,7 +31,33 @@ export function creaLibro() {
 }
 
 function foglioVuoto(nome) {
-  return { nome, righe: RIGHE_INIZIO, colonne: COLONNE_INIZIO, celle: {} };
+  return {
+    nome,
+    righe: RIGHE_INIZIO,
+    colonne: COLONNE_INIZIO,
+    celle: {},
+    formati: {},
+    larghezze: {},
+    altezze: {},
+    unioni: [],
+  };
+}
+
+function aspettoFoglio(foglio, colonne, righe) {
+  const formati = {};
+  const origine = foglio?.formati && typeof foglio.formati === "object" ? foglio.formati : {};
+  for (const [indirizzo, raw] of Object.entries(origine)) {
+    const analisi = analizzaIndirizzo(indirizzo);
+    if (!analisi) continue;
+    const pulito = pulisciFormato(raw);
+    if (pulito) formati[analisi.etichetta] = pulito;
+  }
+  return {
+    formati,
+    larghezze: pulisciMisure(foglio?.larghezze, LARGHEZZA_MIN, LARGHEZZA_MAX, colonne),
+    altezze: pulisciMisure(foglio?.altezze, ALTEZZA_MIN, ALTEZZA_MAX, righe),
+    unioni: pulisciUnioni(foglio?.unioni, colonne, righe),
+  };
 }
 
 function limita(valore, minimo, massimo) {
@@ -51,11 +88,14 @@ export function leggiLibro(testo) {
       const valore = String(raw ?? "");
       if (valore !== "") celle[analisi.etichetta] = valore;
     }
+    const righe = limita(foglio?.righe, RIGHE_INIZIO, RIGHE_MAX);
+    const colonne = limita(foglio?.colonne, COLONNE_INIZIO, COLONNE_MAX);
     return {
       nome,
-      righe: limita(foglio?.righe, RIGHE_INIZIO, RIGHE_MAX),
-      colonne: limita(foglio?.colonne, COLONNE_INIZIO, COLONNE_MAX),
+      righe,
+      colonne,
       celle,
+      ...aspettoFoglio(foglio, colonne, righe),
     };
   });
   return { versione: 1, fogli };
@@ -86,7 +126,7 @@ export function rinominaFoglio(libro, da, a) {
 }
 
 // Calcola tutte le celle. Le celle vuote contano come vuote, così =A1 non diventa un errore.
-export function calcolaLibro(libro) {
+function risultatiLibro(libro) {
   const grezze = {};
   for (const foglio of libro.fogli) {
     for (let riga = 1; riga <= foglio.righe; riga += 1) {
@@ -96,18 +136,37 @@ export function calcolaLibro(libro) {
       }
     }
   }
-  const risultati = calcolaTutte(grezze);
+  return calcolaTutte(grezze);
+}
+
+// Testo già formattato (per la relazione) e numero puro (per allineare la cella).
+export function visteLibro(libro) {
+  const risultati = risultatiLibro(libro);
   const viste = {};
   for (const foglio of libro.fogli) {
     viste[foglio.nome] = {};
     for (let riga = 1; riga <= foglio.righe; riga += 1) {
       for (let colonna = 1; colonna <= foglio.colonne; colonna += 1) {
         const etichetta = lettereDaColonna(colonna) + riga;
-        viste[foglio.nome][etichetta] = testoRisultato(risultati[`${foglio.nome}.${etichetta}`]);
+        const risultato = risultati[`${foglio.nome}.${etichetta}`];
+        viste[foglio.nome][etichetta] = {
+          testo: testoFormattato(risultato, foglio.formati?.[etichetta]),
+          numero: numeroDi(risultato),
+        };
       }
     }
   }
   return viste;
+}
+
+export function calcolaLibro(libro) {
+  const viste = visteLibro(libro);
+  const testi = {};
+  for (const [nome, celle] of Object.entries(viste)) {
+    testi[nome] = {};
+    for (const [etichetta, info] of Object.entries(celle)) testi[nome][etichetta] = info.testo;
+  }
+  return testi;
 }
 
 export function matrice(libro, nomeFoglio, da, a) {

@@ -1,11 +1,30 @@
 // Finestra del foglio di calcolo. Le relazioni lo aprono quando serve.
 
-import { analizzaIndirizzo, lettereDaColonna, parseNumero } from "./formule.js";
+import {
+  ALTEZZA_MAX,
+  ALTEZZA_MIN,
+  LARGHEZZA_INTESTAZIONE,
+  LARGHEZZA_MAX,
+  LARGHEZZA_MIN,
+  PASSO_COLONNA,
+  PASSO_RIGA,
+  bordoPer,
+  conDecimali,
+  conTipo,
+  larghezzaTabella,
+  limitaMisura,
+  mappaUnioni,
+  misuraColonna,
+  misuraRiga,
+  pulisciFormato,
+  testoDecimali,
+  togliUnioniCheToccano,
+} from "./formato-celle.js";
+import { analizzaIndirizzo, lettereDaColonna } from "./formule.js";
 import { apriTestoConPercorso, leggiTestoPercorso, salvaByteConPercorso, scriviTestoPercorso } from "./file-disco.js";
 import {
   COLONNE_MAX,
   RIGHE_MAX,
-  calcolaLibro,
   creaLibro,
   dimenticaLibroAperto,
   leggiLibro,
@@ -17,6 +36,7 @@ import {
   ricordaLibro,
   rinominaFoglio,
   testoLibro,
+  visteLibro,
 } from "./libro-calcolo.js";
 
 let libro = creaLibro();
@@ -31,6 +51,8 @@ let attiva = { c: 1, r: 1 };
 let estesa = { c: 1, r: 1 };
 let trascinando = false;
 let formulaSporca = false;
+let bloccoBarra = false;
+let ridimensiona = null;
 let collega = new URLSearchParams(window.location.search).get("collega") === "1";
 
 const campo = () => document.getElementById("campo-formula");
@@ -101,6 +123,7 @@ function collegaPulsanti() {
   document.getElementById("btn-scheda-nuova").addEventListener("click", aggiungiFoglio);
   document.getElementById("btn-piu-righe").addEventListener("click", () => allarga(5, 0));
   document.getElementById("btn-piu-colonne").addEventListener("click", () => allarga(0, 2));
+  collegaFormato();
 
   campo().addEventListener("input", () => {
     formulaSporca = true;
@@ -112,8 +135,10 @@ function collegaPulsanti() {
       salva();
     }
   });
+  document.addEventListener("mousemove", muoviRidimensiona);
   document.addEventListener("mouseup", () => {
     trascinando = false;
+    chiudiRidimensiona();
   });
   window.addEventListener("message", (evento) => {
     if (evento.data?.tipo === "modalita") impostaModalita(evento.data.collega);
@@ -318,7 +343,16 @@ function allarga(righe, colonne) {
 function aggiungiFoglio() {
   commitSilenzioso();
   const nome = nomeNuovoFoglio(libro);
-  libro.fogli.push({ nome, righe: corrente().righe, colonne: corrente().colonne, celle: {} });
+  libro.fogli.push({
+    nome,
+    righe: corrente().righe,
+    colonne: corrente().colonne,
+    celle: {},
+    formati: {},
+    larghezze: {},
+    altezze: {},
+    unioni: [],
+  });
   indice = libro.fogli.length - 1;
   attiva = { c: 1, r: 1 };
   estesa = { c: 1, r: 1 };
@@ -506,15 +540,39 @@ function togliFoglio(posizione) {
 
 function disegna() {
   const foglio = corrente();
-  const viste = calcolaLibro(libro)[foglio.nome] || {};
+  assicuraAspetto(foglio);
+  const viste = visteLibro(libro)[foglio.nome] || {};
+  const mappe = mappaUnioni(foglio.unioni);
   const tabella = document.getElementById("griglia");
+  tabella.style.width = `${larghezzaTabella(foglio.colonne, foglio.larghezze)}px`;
+
+  const colgroup = document.createElement("colgroup");
+  const colAngolo = document.createElement("col");
+  colAngolo.style.width = `${LARGHEZZA_INTESTAZIONE}px`;
+  colgroup.append(colAngolo);
+  for (let colonna = 1; colonna <= foglio.colonne; colonna += 1) {
+    const col = document.createElement("col");
+    col.dataset.c = String(colonna);
+    col.style.width = `${misuraColonna(foglio.larghezze, colonna)}px`;
+    colgroup.append(col);
+  }
+
   const thead = document.createElement("thead");
   const testa = document.createElement("tr");
-  const angolo = document.createElement("th");
-  testa.append(angolo);
+  testa.append(document.createElement("th"));
   for (let colonna = 1; colonna <= foglio.colonne; colonna += 1) {
     const th = document.createElement("th");
-    th.textContent = lettereDaColonna(colonna);
+    th.className = "intestazione-colonna";
+    th.style.width = `${misuraColonna(foglio.larghezze, colonna)}px`;
+    th.append(
+      lettereDaColonna(colonna),
+      maniglia(
+        "maniglia-colonna",
+        "Trascina per allargare o stringere la colonna. Doppio clic: larghezza normale.",
+        (evento) => iniziaRidimensiona("colonna", colonna, evento),
+        () => azzeraMisura("larghezze", colonna, "Colonna tornata alla larghezza normale."),
+      ),
+    );
     testa.append(th);
   }
   thead.append(testa);
@@ -522,18 +580,36 @@ function disegna() {
   const tbody = document.createElement("tbody");
   for (let riga = 1; riga <= foglio.righe; riga += 1) {
     const tr = document.createElement("tr");
+    tr.dataset.r = String(riga);
+    tr.style.height = `${misuraRiga(foglio.altezze, riga)}px`;
     const numero = document.createElement("th");
-    numero.textContent = String(riga);
+    numero.className = "intestazione-riga";
+    numero.append(
+      String(riga),
+      maniglia(
+        "maniglia-riga",
+        "Trascina per alzare o abbassare la riga. Doppio clic: altezza normale.",
+        (evento) => iniziaRidimensiona("riga", riga, evento),
+        () => azzeraMisura("altezze", riga, "Riga tornata all'altezza normale."),
+      ),
+    );
     tr.append(numero);
     for (let colonna = 1; colonna <= foglio.colonne; colonna += 1) {
+      if (mappe.coperta.has(`${colonna},${riga}`)) continue;
       const td = document.createElement("td");
       const indirizzo = etichetta(colonna, riga);
-      const testo = viste[indirizzo] ?? "";
-      td.textContent = testo;
+      const info = viste[indirizzo] || { testo: "", numero: null };
+      const stile = foglio.formati[indirizzo];
+      const unione = mappe.origine.get(`${colonna},${riga}`);
+      td.textContent = info.testo;
       td.dataset.c = String(colonna);
       td.dataset.r = String(riga);
-      if (testo.startsWith("#")) td.classList.add("cella-errore");
-      else if (parseNumero(testo) != null) td.classList.add("cella-numero");
+      if (unione) {
+        td.colSpan = unione.w;
+        td.rowSpan = unione.h;
+        td.classList.add("unita");
+      }
+      dipingiCella(td, stile, info);
       td.addEventListener("mousedown", (evento) => {
         if (evento.button !== 0) return;
         evento.preventDefault();
@@ -542,7 +618,9 @@ function disegna() {
       });
       td.addEventListener("mouseenter", () => {
         if (!trascinando) return;
-        estesa = { c: colonna, r: riga };
+        estesa = unione
+          ? { c: unione.c + unione.w - 1, r: unione.r + unione.h - 1 }
+          : { c: colonna, r: riga };
         evidenzia();
         aggiornaEtichetta();
       });
@@ -550,9 +628,47 @@ function disegna() {
     }
     tbody.append(tr);
   }
-  tabella.replaceChildren(thead, tbody);
+  tabella.replaceChildren(colgroup, thead, tbody);
   evidenzia();
   aggiornaEtichetta();
+}
+
+function maniglia(classe, titolo, avviaTrascinamento, azzera) {
+  const nodo = document.createElement("span");
+  nodo.className = classe;
+  nodo.title = titolo;
+  nodo.addEventListener("mousedown", (evento) => {
+    if (evento.button !== 0) return;
+    evento.preventDefault();
+    evento.stopPropagation();
+    avviaTrascinamento(evento);
+  });
+  nodo.addEventListener("dblclick", (evento) => {
+    evento.preventDefault();
+    evento.stopPropagation();
+    azzera();
+  });
+  return nodo;
+}
+
+function dipingiCella(td, stile, info) {
+  if (String(info.testo).startsWith("#")) td.classList.add("cella-errore");
+  else if (!stile?.allinea && stile?.formato !== "testo" && info.numero != null) td.classList.add("cella-numero");
+  if (!stile) return;
+  if (stile.grassetto) td.style.fontWeight = "700";
+  if (stile.corsivo) td.style.fontStyle = "italic";
+  if (stile.sottolineato) td.style.textDecoration = "underline";
+  if (stile.acapo) td.classList.add("acapo");
+  if (stile.allinea === "sinistra") td.style.textAlign = "left";
+  if (stile.allinea === "centro") td.style.textAlign = "center";
+  if (stile.allinea === "destra") td.style.textAlign = "right";
+  if (stile.colore) td.style.color = stile.colore;
+  if (stile.sfondo) td.style.backgroundColor = stile.sfondo;
+  if (stile.dimensione) td.style.fontSize = `${stile.dimensione}px`;
+  if (stile.bordo?.su) td.classList.add("linea-su");
+  if (stile.bordo?.giu) td.classList.add("linea-giu");
+  if (stile.bordo?.sx) td.classList.add("linea-sx");
+  if (stile.bordo?.dx) td.classList.add("linea-dx");
 }
 
 function evidenzia() {
@@ -560,10 +676,15 @@ function evidenzia() {
   document.querySelectorAll("#griglia td").forEach((td) => {
     const c = Number(td.dataset.c);
     const r = Number(td.dataset.r);
-    const dentro = c >= zona.c1 && c <= zona.c2 && r >= zona.r1 && r <= zona.r2;
+    const w = td.colSpan || 1;
+    const h = td.rowSpan || 1;
+    const c2 = c + w - 1;
+    const r2 = r + h - 1;
+    const dentro = !(c2 < zona.c1 || c > zona.c2 || r2 < zona.r1 || r > zona.r2);
     td.classList.toggle("nel-intervallo", dentro);
     td.classList.toggle("attiva", c === attiva.c && r === attiva.r);
   });
+  aggiornaBarra();
 }
 
 function aggiornaFormula() {
@@ -619,6 +740,311 @@ function inserisciNellaRelazione() {
     "*",
   );
   stato("Inserito nella relazione. Puoi sceglierne un altro, oppure chiudere.");
+}
+
+function assicuraAspetto(foglio) {
+  foglio.formati ||= {};
+  foglio.larghezze ||= {};
+  foglio.altezze ||= {};
+  foglio.unioni ||= [];
+}
+
+function formatoAttivo() {
+  return corrente().formati?.[etichetta(attiva.c, attiva.r)] || {};
+}
+
+function cambiaFormato(mutatore) {
+  const valoreCambiato = commitSilenzioso();
+  const foglio = corrente();
+  assicuraAspetto(foglio);
+  const zona = limiti();
+  let toccato = false;
+  for (let riga = zona.r1; riga <= zona.r2; riga += 1) {
+    for (let colonna = zona.c1; colonna <= zona.c2; colonna += 1) {
+      const indirizzo = etichetta(colonna, riga);
+      const prima = foglio.formati[indirizzo] || {};
+      const copia = { ...prima, bordo: prima.bordo ? { ...prima.bordo } : undefined };
+      const prossimo = pulisciFormato(mutatore(copia, colonna, riga, zona));
+      if (JSON.stringify(prima) === JSON.stringify(prossimo || {})) continue;
+      toccato = true;
+      if (prossimo) foglio.formati[indirizzo] = prossimo;
+      else delete foglio.formati[indirizzo];
+    }
+  }
+  if (!toccato) {
+    if (valoreCambiato) disegna();
+    return false;
+  }
+  modificato = true;
+  ricorda();
+  aggiornaIntestazione();
+  disegna();
+  return true;
+}
+
+function alternaFlag(chiave, nome) {
+  const accendi = !formatoAttivo()[chiave];
+  if (!cambiaFormato((stile) => {
+    if (accendi) stile[chiave] = true;
+    else delete stile[chiave];
+    return stile;
+  })) return;
+  stato(accendi ? `${nome} attivo.` : `${nome} tolto.`);
+}
+
+function impostaAllinea(lato) {
+  const togli = formatoAttivo().allinea === lato;
+  cambiaFormato((stile) => {
+    if (togli) delete stile.allinea;
+    else stile.allinea = lato;
+    return stile;
+  });
+  const nomi = { sinistra: "a sinistra", centro: "al centro", destra: "a destra" };
+  stato(togli ? "Allineamento automatico." : `Testo allineato ${nomi[lato]}.`);
+}
+
+function impostaBordo(tipo) {
+  cambiaFormato((stile, colonna, riga, zona) => {
+    const bordo = bordoPer(tipo, colonna, riga, zona);
+    if (bordo) stile.bordo = bordo;
+    else delete stile.bordo;
+    return stile;
+  });
+  const messaggi = {
+    tutti: "Bordi su tutti i lati.",
+    cornice: "Bordo solo intorno alla selezione.",
+    sotto: "Bordo solo sotto.",
+    nessuno: "Bordi marcati tolti.",
+  };
+  stato(messaggi[tipo] || "Bordi aggiornati.");
+}
+
+function unisciCelle() {
+  commitSilenzioso();
+  const zona = limiti();
+  if (zona.c1 === zona.c2 && zona.r1 === zona.r2) {
+    stato("Trascina per selezionare almeno due celle, poi premi Unisci.");
+    return;
+  }
+  const foglio = corrente();
+  assicuraAspetto(foglio);
+  foglio.unioni = togliUnioniCheToccano(foglio.unioni, zona);
+  foglio.unioni.push({
+    c: zona.c1,
+    r: zona.r1,
+    w: zona.c2 - zona.c1 + 1,
+    h: zona.r2 - zona.r1 + 1,
+  });
+  modificato = true;
+  ricorda();
+  aggiornaIntestazione();
+  disegna();
+  stato("Celle unite. Si vede il contenuto della cella in alto a sinistra.");
+}
+
+function dividiCelle() {
+  commitSilenzioso();
+  const foglio = corrente();
+  assicuraAspetto(foglio);
+  const prima = foglio.unioni.length;
+  foglio.unioni = togliUnioniCheToccano(foglio.unioni, limiti());
+  if (foglio.unioni.length === prima) {
+    stato("Queste celle non sono unite.");
+    return;
+  }
+  modificato = true;
+  ricorda();
+  aggiornaIntestazione();
+  disegna();
+  stato("Celle divise.");
+}
+
+function spostaDecimali(delta) {
+  if (formatoAttivo().formato === "testo") {
+    stato("Il formato Testo non ha decimali. Scegli Numero, Euro o Percentuale.");
+    return;
+  }
+  cambiaFormato((stile) => conDecimali(stile, delta));
+  stato(testoDecimali(formatoAttivo()) || "Decimali aggiornati.");
+}
+
+function cambiaMisure(tipo, delta) {
+  commitSilenzioso();
+  const foglio = corrente();
+  assicuraAspetto(foglio);
+  const zona = limiti();
+  if (tipo === "colonne") {
+    for (let colonna = zona.c1; colonna <= zona.c2; colonna += 1) {
+      const ora = misuraColonna(foglio.larghezze, colonna);
+      foglio.larghezze[String(colonna)] = limitaMisura(ora + delta, LARGHEZZA_MIN, LARGHEZZA_MAX);
+    }
+    stato(delta > 0 ? "Colonne allargate." : "Colonne strette.");
+  } else {
+    for (let riga = zona.r1; riga <= zona.r2; riga += 1) {
+      const ora = misuraRiga(foglio.altezze, riga);
+      foglio.altezze[String(riga)] = limitaMisura(ora + delta, ALTEZZA_MIN, ALTEZZA_MAX);
+    }
+    stato(delta > 0 ? "Righe alzate." : "Righe abbassate.");
+  }
+  modificato = true;
+  ricorda();
+  aggiornaIntestazione();
+  disegna();
+}
+
+function azzeraMisura(campoMisure, indice, messaggio) {
+  const foglio = corrente();
+  assicuraAspetto(foglio);
+  if (foglio[campoMisure][String(indice)] == null) return;
+  delete foglio[campoMisure][String(indice)];
+  modificato = true;
+  ricorda();
+  aggiornaIntestazione();
+  disegna();
+  stato(messaggio);
+}
+
+function iniziaRidimensiona(tipo, indice, evento) {
+  const foglio = corrente();
+  assicuraAspetto(foglio);
+  ridimensiona = {
+    tipo,
+    indice,
+    x: evento.clientX,
+    y: evento.clientY,
+    base: tipo === "colonna" ? misuraColonna(foglio.larghezze, indice) : misuraRiga(foglio.altezze, indice),
+    cambiato: false,
+  };
+  document.body.classList.add("sta-ridimensionando", tipo === "colonna" ? "ridimensiona-colonna" : "ridimensiona-riga");
+}
+
+function muoviRidimensiona(evento) {
+  if (!ridimensiona) return;
+  const foglio = corrente();
+  if (ridimensiona.tipo === "colonna") {
+    const prossima = limitaMisura(ridimensiona.base + (evento.clientX - ridimensiona.x), LARGHEZZA_MIN, LARGHEZZA_MAX);
+    foglio.larghezze[String(ridimensiona.indice)] = prossima;
+    const col = document.querySelector(`#griglia col[data-c="${ridimensiona.indice}"]`);
+    if (col) col.style.width = `${prossima}px`;
+    const th = document.querySelector(`#griglia thead tr`).children[ridimensiona.indice];
+    if (th) th.style.width = `${prossima}px`;
+    document.getElementById("griglia").style.width = `${larghezzaTabella(foglio.colonne, foglio.larghezze)}px`;
+  } else {
+    const prossima = limitaMisura(ridimensiona.base + (evento.clientY - ridimensiona.y), ALTEZZA_MIN, ALTEZZA_MAX);
+    foglio.altezze[String(ridimensiona.indice)] = prossima;
+    const riga = document.querySelector(`#griglia tbody tr[data-r="${ridimensiona.indice}"]`);
+    if (riga) riga.style.height = `${prossima}px`;
+  }
+  ridimensiona.cambiato = true;
+}
+
+function chiudiRidimensiona() {
+  if (!ridimensiona) return;
+  const era = ridimensiona;
+  ridimensiona = null;
+  document.body.classList.remove("sta-ridimensionando", "ridimensiona-colonna", "ridimensiona-riga");
+  if (!era.cambiato) return;
+  modificato = true;
+  ricorda();
+  aggiornaIntestazione();
+  stato(era.tipo === "colonna" ? "Larghezza della colonna aggiornata." : "Altezza della riga aggiornata.");
+}
+
+function aggiornaBarra() {
+  const stile = formatoAttivo();
+  bloccoBarra = true;
+  document.getElementById("fmt-grassetto").classList.toggle("acceso", Boolean(stile.grassetto));
+  document.getElementById("fmt-corsivo").classList.toggle("acceso", Boolean(stile.corsivo));
+  document.getElementById("fmt-sottolineato").classList.toggle("acceso", Boolean(stile.sottolineato));
+  document.getElementById("fmt-acapo").classList.toggle("acceso", Boolean(stile.acapo));
+  document.getElementById("fmt-sinistra").classList.toggle("acceso", stile.allinea === "sinistra");
+  document.getElementById("fmt-centro").classList.toggle("acceso", stile.allinea === "centro");
+  document.getElementById("fmt-destra").classList.toggle("acceso", stile.allinea === "destra");
+  document.getElementById("fmt-dimensione").value = stile.dimensione ? String(stile.dimensione) : "";
+  document.getElementById("fmt-tipo").value = stile.formato || "";
+  document.getElementById("fmt-colore").value = stile.colore || "#1c1915";
+  document.getElementById("fmt-sfondo").value = stile.sfondo || "#fff3c4";
+  document.getElementById("fmt-decimali-testo").textContent = testoDecimali(stile);
+  bloccoBarra = false;
+}
+
+function collegaFormato() {
+  document.getElementById("barra-formato").addEventListener("mousedown", (evento) => {
+    if (evento.target.closest("button")) evento.preventDefault();
+  });
+  document.getElementById("fmt-grassetto").addEventListener("click", () => alternaFlag("grassetto", "Grassetto"));
+  document.getElementById("fmt-corsivo").addEventListener("click", () => alternaFlag("corsivo", "Corsivo"));
+  document.getElementById("fmt-sottolineato").addEventListener("click", () => alternaFlag("sottolineato", "Sottolineato"));
+  document.getElementById("fmt-acapo").addEventListener("click", () => alternaFlag("acapo", "A capo"));
+  document.getElementById("fmt-sinistra").addEventListener("click", () => impostaAllinea("sinistra"));
+  document.getElementById("fmt-centro").addEventListener("click", () => impostaAllinea("centro"));
+  document.getElementById("fmt-destra").addEventListener("click", () => impostaAllinea("destra"));
+  document.getElementById("fmt-dimensione").addEventListener("change", (evento) => {
+    if (bloccoBarra) return;
+    const valore = evento.target.value;
+    cambiaFormato((stile) => {
+      if (!valore) delete stile.dimensione;
+      else stile.dimensione = Number(valore);
+      return stile;
+    });
+    stato(valore ? `Testo a grandezza ${valore}.` : "Grandezza normale.");
+  });
+  document.getElementById("fmt-colore").addEventListener("change", (evento) => {
+    if (bloccoBarra) return;
+    const colore = evento.target.value;
+    cambiaFormato((stile) => {
+      stile.colore = colore;
+      return stile;
+    });
+    stato("Colore del testo aggiornato.");
+  });
+  document.getElementById("fmt-sfondo").addEventListener("change", (evento) => {
+    if (bloccoBarra) return;
+    const colore = evento.target.value;
+    cambiaFormato((stile) => {
+      stile.sfondo = colore;
+      return stile;
+    });
+    stato("Sfondo aggiornato.");
+  });
+  document.getElementById("fmt-colore-togli").addEventListener("click", () => {
+    cambiaFormato((stile) => {
+      delete stile.colore;
+      return stile;
+    });
+    stato("Colore del testo tolto.");
+  });
+  document.getElementById("fmt-sfondo-togli").addEventListener("click", () => {
+    cambiaFormato((stile) => {
+      delete stile.sfondo;
+      return stile;
+    });
+    stato("Sfondo tolto.");
+  });
+  document.getElementById("fmt-bordo").addEventListener("change", (evento) => {
+    if (bloccoBarra) return;
+    const tipo = evento.target.value;
+    evento.target.value = "";
+    if (tipo) impostaBordo(tipo);
+  });
+  document.getElementById("fmt-unisci").addEventListener("click", unisciCelle);
+  document.getElementById("fmt-dividi").addEventListener("click", dividiCelle);
+  document.getElementById("fmt-tipo").addEventListener("change", (evento) => {
+    if (bloccoBarra) return;
+    const tipo = evento.target.value;
+    cambiaFormato((stile) => conTipo(stile, tipo));
+    if (tipo === "percento") stato("Percentuale: scrivi 0,25 per vedere 25%.");
+    else if (tipo === "euro") stato("Formato Euro. Usa + decimali e − decimali per i centesimi.");
+    else if (tipo === "numero") stato("Formato numero.");
+    else if (tipo === "testo") stato("La cella resta testo, anche se contiene cifre.");
+    else stato("Formato generale.");
+  });
+  document.getElementById("fmt-dec-meno").addEventListener("click", () => spostaDecimali(-1));
+  document.getElementById("fmt-dec-piu").addEventListener("click", () => spostaDecimali(1));
+  document.getElementById("fmt-col-stretta").addEventListener("click", () => cambiaMisure("colonne", -PASSO_COLONNA));
+  document.getElementById("fmt-col-larga").addEventListener("click", () => cambiaMisure("colonne", PASSO_COLONNA));
+  document.getElementById("fmt-riga-bassa").addEventListener("click", () => cambiaMisure("righe", -PASSO_RIGA));
+  document.getElementById("fmt-riga-alta").addEventListener("click", () => cambiaMisure("righe", PASSO_RIGA));
 }
 
 function chiudi() {

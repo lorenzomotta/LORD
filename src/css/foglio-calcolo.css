@@ -136,8 +136,6 @@ code {
 .griglia td {
   border-right: 1px solid #e2dacb;
   border-bottom: 1px solid #e2dacb;
-  min-width: 88px;
-  height: 28px;
   padding: 2px 6px;
   font-size: 13px;
   white-space: nowrap;
@@ -167,14 +165,9 @@ code {
   z-index: 3;
 }
 
-.griglia td.nel-intervallo {
-  background: #e7f2ec;
-}
-
 .griglia td.attiva {
   outline: 2px solid #1f4d3a;
   outline-offset: -2px;
-  background: #fff;
 }
 
 .griglia td.cella-numero {
