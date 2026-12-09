@@ -244,6 +244,12 @@ export function calcolaTutte(grezze) {
         indice += 1;
         return valore;
       }
+      if (guarda() === "#") {
+        const trovato = sorgente.slice(indice).match(/^#(RIF!|ERRORE!|VALORE!|NOME\?|DIV\/0!|NUM!|CICLO!)/i);
+        if (!trovato) throw new Error("#ERRORE!");
+        indice += trovato[0].length;
+        throw new Error(`#${trovato[1].toUpperCase()}`);
+      }
       if (guarda() === '"') return leggiTesto();
       if (/[0-9]/.test(guarda())) return leggiNumero();
       if (/[A-Za-z_]/.test(guarda())) {

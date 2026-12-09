@@ -6,6 +6,7 @@
     <title>Foglio di calcolo</title>
     <link rel="stylesheet" href="./css/foglio-calcolo.css" />
     <link rel="stylesheet" href="./css/formato-celle.css" />
+    <link rel="stylesheet" href="./css/sposta-celle.css" />
   </head>
   <body>
     <div class="foglio-app">
@@ -106,6 +107,18 @@
           <button type="button" id="fmt-riga-bassa" title="Abbassa le righe selezionate">Abbassa riga</button>
           <button type="button" id="fmt-riga-alta" title="Alza le righe selezionate">Alza riga</button>
         </div>
+        <div class="gruppo-formato" role="group" aria-label="Aggiungi o togli">
+          <button type="button" id="btn-riga-sopra" title="Aggiunge una riga sopra la cella selezionata">Riga sopra</button>
+          <button type="button" id="btn-riga-sotto" title="Aggiunge una riga sotto la cella selezionata">Riga sotto</button>
+          <button type="button" id="btn-togli-riga" title="Toglie la riga della cella selezionata">Togli riga</button>
+          <button type="button" id="btn-colonna-prima" title="Aggiunge una colonna a sinistra della cella selezionata">Colonna prima</button>
+          <button type="button" id="btn-colonna-dopo" title="Aggiunge una colonna a destra della cella selezionata">Colonna dopo</button>
+          <button type="button" id="btn-togli-colonna" title="Toglie la colonna della cella selezionata">Togli colonna</button>
+        </div>
+        <div class="gruppo-formato" role="group" aria-label="Copia">
+          <button type="button" id="btn-copia-celle" title="Copia la cella o le celle selezionate">Copia</button>
+          <button type="button" id="btn-incolla-celle" title="Incolla a partire dalla cella scelta">Incolla</button>
+        </div>
       </div>
 
       <div class="griglia-scorrimento" id="griglia-scorrimento">
@@ -133,7 +146,9 @@
           <code>=Foglio2.A1</code>
         </p>
         <p>I decimali usano la virgola: <code>1,5</code>. Invio scende, Tab va a destra. Il nome del foglio (per esempio Foglio1) serve se una formula legge un altro foglio.</p>
+        <p>Mentre scrivi una formula che inizia con <code>=</code>, clicca una cella per metterla nella formula. Trascina per un intervallo. Se la cella è su un altro foglio, prima clicca la linguetta di quel foglio e poi la cella: viene scritto <code>Foglio2.A1</code>. Per aggiungere un'altra cella scrivi <code>+</code> oppure <code>;</code> e clicca di nuovo.</p>
         <p>Per la forma delle celle usa la barra sopra la griglia. Trascina il bordo dell'intestazione (la lettera o il numero) per allargare o stringere. La percentuale mostra 0,25 come 25%.</p>
+        <p>La cella scelta ha la manina: trascinala per spostarla, anche se è una sola. Per scegliere più celle tieni premuto Maiusc, oppure parti da una cella non scelta. Per copiare, tieni premuto Ctrl mentre trascini, oppure premi Copia e poi Incolla. Quello che scrivi compare subito nella cella. Il tasto Canc svuota la cella scelta o tutte quelle selezionate.</p>
       </details>
 
       <footer id="stato-foglio" class="stato-foglio">Pronto. Questo foglio è un file a parte: le relazioni possono collegarne le celle.</footer>

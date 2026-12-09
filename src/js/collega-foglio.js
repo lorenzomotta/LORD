@@ -1,6 +1,7 @@
 // Collega una cella o un intervallo del foglio di calcolo dentro la relazione.
 // Le tabelle scritte nella relazione restano come sono.
 
+import { ALTEZZA_BASE } from "./formato-celle.js";
 import { foglio, inserisciBlocco, ripristinaCursore, salvaCursore } from "./editor.js";
 import { leggiTestoPercorso } from "./file-disco.js";
 import { messaggio, segnaModifica } from "./modifiche.js";
@@ -275,7 +276,7 @@ function mettiIntervallo(dove, dati, righe) {
   didascalia.textContent = figura.title;
   didascalia.append(pulsantiIntervallo());
   figura.append(didascalia);
-  figura.append(tabellaDaRighe(righe));
+  figura.append(tabellaDaRighe(righe, dati));
 
   if (cursoreUtile()) ripristinaCursore(cursoreCollega);
   inserisciBlocco(figura);
@@ -289,16 +290,98 @@ function cursoreUtile() {
   return cursoreCollega;
 }
 
-function tabellaDaRighe(righe) {
+function percentuali(larghezze) {
+  const utili = larghezze.filter((n) => Number.isFinite(n) && n > 0);
+  if (!utili.length) return [];
+  const somma = utili.reduce((totale, n) => totale + n, 0) || 1;
+  const quote = utili.map((n) => Math.round((n / somma) * 1000) / 10);
+  const resto = Math.round((100 - quote.reduce((totale, n) => totale + n, 0)) * 10) / 10;
+  quote[quote.length - 1] = Math.round((quote[quote.length - 1] + resto) * 10) / 10;
+  return quote;
+}
+
+function coloreHex(valore) {
+  return typeof valore === "string" && /^#[0-9a-fA-F]{6}$/.test(valore) ? valore : "";
+}
+
+function applicaAspettoCella(td, info) {
+  const stile = info?.stile && typeof info.stile === "object" ? info.stile : null;
+  if (info?.numero && stile?.formato !== "testo" && !stile?.allinea) td.classList.add("cella-numero");
+  if (!stile) return;
+  if (stile.grassetto === true) {
+    td.dataset.grassetto = "1";
+    td.style.fontWeight = "700";
+  }
+  if (stile.corsivo === true) {
+    td.dataset.corsivo = "1";
+    td.style.fontStyle = "italic";
+  }
+  if (stile.sottolineato === true) {
+    td.dataset.sottolineato = "1";
+    td.style.textDecoration = "underline";
+  }
+  if (stile.acapo === true) td.style.whiteSpace = "pre-wrap";
+  if (stile.allinea === "sinistra" || stile.allinea === "centro" || stile.allinea === "destra") {
+    td.dataset.allinea = stile.allinea;
+    td.classList.add(`allinea-${stile.allinea}`);
+  }
+  const colore = coloreHex(stile.colore);
+  if (colore) {
+    td.dataset.colore = colore;
+    td.style.color = colore;
+  }
+  const sfondo = coloreHex(stile.sfondo);
+  if (sfondo) {
+    td.dataset.sfondo = sfondo;
+    td.style.backgroundColor = sfondo;
+  }
+  const dimensione = Number(stile.dimensione);
+  if (Number.isFinite(dimensione) && dimensione >= 8 && dimensione <= 36) {
+    td.dataset.dimensione = String(Math.round(dimensione * 0.75));
+    td.style.fontSize = `${dimensione}px`;
+  }
+  const bordo = stile.bordo;
+  if (!bordo || typeof bordo !== "object") return;
+  if (bordo.su === true) td.style.borderTop = "2px solid #1c1915";
+  if (bordo.giu === true) td.style.borderBottom = "2px solid #1c1915";
+  if (bordo.sx === true) td.style.borderLeft = "2px solid #1c1915";
+  if (bordo.dx === true) td.style.borderRight = "2px solid #1c1915";
+}
+
+function tabellaDaRighe(righe, extra = {}) {
+  const aspetto = Array.isArray(extra.aspetto) ? extra.aspetto : null;
+  const larghezze = Array.isArray(extra.larghezze) ? extra.larghezze.map(Number) : [];
+  const altezze = Array.isArray(extra.altezze) ? extra.altezze.map(Number) : [];
   const tabella = document.createElement("table");
+  const quote = percentuali(larghezze);
+  if (quote.length) {
+    const gruppo = document.createElement("colgroup");
+    quote.forEach((quota) => {
+      const col = document.createElement("col");
+      col.style.width = `${quota}%`;
+      gruppo.append(col);
+    });
+    tabella.append(gruppo);
+  }
   const corpo = document.createElement("tbody");
-  righe.forEach((riga) => {
+  righe.forEach((riga, indiceRiga) => {
     const tr = document.createElement("tr");
-    (Array.isArray(riga) ? riga : [riga]).forEach((valore) => {
+    const altezza = altezze[indiceRiga];
+    if (Number.isFinite(altezza) && altezza > 0 && altezza !== ALTEZZA_BASE) tr.style.height = `${Math.round(altezza)}px`;
+    const celle = Array.isArray(riga) ? riga : [riga];
+    celle.forEach((valore, indiceColonna) => {
+      const info = aspetto?.[indiceRiga]?.[indiceColonna];
+      if (info?.salta) return;
       const td = document.createElement("td");
       const testo = String(valore ?? "");
       td.textContent = testo;
       if (testo.startsWith("#")) td.classList.add("cella-errore");
+      const w = Number(info?.w);
+      const h = Number(info?.h);
+      if (Number.isInteger(w) && w > 1) td.colSpan = w;
+      if (Number.isInteger(h) && h > 1) td.rowSpan = h;
+      if (w > 1 || h > 1) td.classList.add("unita");
+      applicaAspettoCella(td, info);
       tr.append(td);
     });
     corpo.append(tr);
@@ -428,9 +511,9 @@ function applicaValori(nodo, libro) {
     nodo.classList.add("collegamento-vecchio");
     return false;
   }
-  const nuova = tabellaDaRighe(pezzo.righe);
+  const nuova = tabellaDaRighe(pezzo.righe, pezzo);
   const vecchia = nodo.querySelector("table");
-  if (vecchia && vecchia.textContent === nuova.textContent) return false;
+  if (vecchia && vecchia.innerHTML === nuova.innerHTML) return false;
   vecchia?.replaceWith(nuova);
   return true;
 }

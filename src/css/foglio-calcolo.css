@@ -170,6 +170,15 @@ code {
   outline-offset: -2px;
 }
 
+body.modo-formula .griglia td {
+  cursor: crosshair;
+}
+
+.griglia td.in-formula {
+  outline: 2px dashed #1d4e89;
+  outline-offset: -2px;
+}
+
 .griglia td.cella-numero {
   text-align: right;
 }

@@ -21,6 +21,7 @@ import {
   togliUnioniCheToccano,
 } from "./formato-celle.js";
 import { analizzaIndirizzo, lettereDaColonna } from "./formule.js";
+import { applicaTaglio, fasciaHaContenuto, incollaBlocco, spostaSelezione } from "./sposta-celle.js";
 import { apriTestoConPercorso, leggiTestoPercorso, salvaByteConPercorso, scriviTestoPercorso } from "./file-disco.js";
 import {
   COLONNE_MAX,
@@ -50,7 +51,13 @@ let modificato = false;
 let attiva = { c: 1, r: 1 };
 let estesa = { c: 1, r: 1 };
 let trascinando = false;
+let spostamento = null;
+let appunti = null;
 let formulaSporca = false;
+let ancoraFormula = null;
+let puntamento = null;
+let areaFormula = null;
+let cursoreFormula = null;
 let bloccoBarra = false;
 let ridimensiona = null;
 let collega = new URLSearchParams(window.location.search).get("collega") === "1";
@@ -123,22 +130,61 @@ function collegaPulsanti() {
   document.getElementById("btn-scheda-nuova").addEventListener("click", aggiungiFoglio);
   document.getElementById("btn-piu-righe").addEventListener("click", () => allarga(5, 0));
   document.getElementById("btn-piu-colonne").addEventListener("click", () => allarga(0, 2));
+  document.getElementById("btn-riga-sopra").addEventListener("click", () => cambiaStruttura("inserisci", "riga", "prima"));
+  document.getElementById("btn-riga-sotto").addEventListener("click", () => cambiaStruttura("inserisci", "riga", "dopo"));
+  document.getElementById("btn-togli-riga").addEventListener("click", () => cambiaStruttura("togli", "riga"));
+  document.getElementById("btn-colonna-prima").addEventListener("click", () => cambiaStruttura("inserisci", "colonna", "prima"));
+  document.getElementById("btn-colonna-dopo").addEventListener("click", () => cambiaStruttura("inserisci", "colonna", "dopo"));
+  document.getElementById("btn-togli-colonna").addEventListener("click", () => cambiaStruttura("togli", "colonna"));
+  document.getElementById("btn-copia-celle").addEventListener("click", copiaAppunti);
+  document.getElementById("btn-incolla-celle").addEventListener("click", incollaAppunti);
   collegaFormato();
 
   campo().addEventListener("input", () => {
     formulaSporca = true;
+    cursoreFormula = campo().selectionStart;
+    aggiornaModoFormula();
+    if (sulFoglioDellaFormula()) mostraDigitazione();
   });
+  campo().addEventListener("keyup", memorizzaCursore);
+  campo().addEventListener("click", memorizzaCursore);
+  campo().addEventListener("blur", memorizzaCursore);
   campo().addEventListener("keydown", tastoFormula);
   document.addEventListener("keydown", (evento) => {
+    if (evento.key === "Control" || evento.key === "Meta") document.body.classList.add("tasto-copia");
     if ((evento.ctrlKey || evento.metaKey) && evento.key.toLowerCase() === "s") {
       evento.preventDefault();
       salva();
+      return;
     }
+    if (evento.key === "Delete" && !evento.ctrlKey && !evento.metaKey && !evento.altKey && !formulaSporca) {
+      evento.preventDefault();
+      cancellaContenuto();
+      return;
+    }
+    if (!(evento.ctrlKey || evento.metaKey) || evento.altKey) return;
+    const tasto = evento.key.toLowerCase();
+    if (tasto !== "c" && tasto !== "v") return;
+    const nelCampo = evento.target === campo();
+    if (nelCampo && formulaSporca) return;
+    if (tasto === "c" && nelCampo && campo().selectionStart !== campo().selectionEnd) return;
+    evento.preventDefault();
+    if (tasto === "c") copiaAppunti();
+    else incollaAppunti();
   });
-  document.addEventListener("mousemove", muoviRidimensiona);
-  document.addEventListener("mouseup", () => {
+  document.addEventListener("keyup", (evento) => {
+    if (evento.key === "Control" || evento.key === "Meta") document.body.classList.remove("tasto-copia");
+  });
+  window.addEventListener("blur", () => document.body.classList.remove("tasto-copia"));
+  document.addEventListener("mousemove", (evento) => {
+    muoviRidimensiona(evento);
+    muoviSpostamento(evento);
+  });
+  document.addEventListener("mouseup", (evento) => {
     trascinando = false;
+    if (puntamento) puntamento.attivo = false;
     chiudiRidimensiona();
+    chiudiSpostamento(evento);
   });
   window.addEventListener("message", (evento) => {
     if (evento.data?.tipo === "modalita") impostaModalita(evento.data.collega);
@@ -154,10 +200,32 @@ function collegaPulsanti() {
 function tastoFormula(evento) {
   if (evento.key === "Enter") {
     evento.preventDefault();
+    if (ancoraFormula && ancoraFormula.indice !== indice) {
+      const ancora = ancoraFormula;
+      const riga = ancora.r + (evento.shiftKey ? -1 : 1);
+      commitSilenzioso();
+      indice = ancora.indice;
+      attiva = { c: ancora.c, r: ancora.r };
+      estesa = { ...attiva };
+      disegnaSchede();
+      scegliCella(ancora.c, Math.max(1, riga), false);
+      return;
+    }
     const sotto = evento.shiftKey ? attiva.r - 1 : attiva.r + 1;
     scegliCella(attiva.c, Math.max(1, sotto), false);
   } else if (evento.key === "Tab") {
     evento.preventDefault();
+    if (ancoraFormula && ancoraFormula.indice !== indice) {
+      const ancora = ancoraFormula;
+      const colonna = ancora.c + (evento.shiftKey ? -1 : 1);
+      commitSilenzioso();
+      indice = ancora.indice;
+      attiva = { c: ancora.c, r: ancora.r };
+      estesa = { ...attiva };
+      disegnaSchede();
+      scegliCella(Math.max(1, colonna), ancora.r, false);
+      return;
+    }
     const foglio = corrente();
     if (evento.shiftKey) {
       if (attiva.c > 1) scegliCella(attiva.c - 1, attiva.r, false);
@@ -165,8 +233,128 @@ function tastoFormula(evento) {
     } else if (attiva.c < foglio.colonne) scegliCella(attiva.c + 1, attiva.r, false);
     else scegliCella(1, attiva.r + 1, false);
   } else if (evento.key === "Escape") {
+    const ancora = ancoraFormula;
+    formulaSporca = false;
+    ancoraFormula = null;
+    puntamento = null;
+    areaFormula = null;
+    aggiornaModoFormula();
+    if (ancora) {
+      indice = ancora.indice;
+      attiva = { c: ancora.c, r: ancora.r };
+      estesa = { ...attiva };
+      disegnaSchede();
+    }
+    disegna();
     aggiornaFormula();
   }
+}
+
+function memorizzaCursore() {
+  if (document.activeElement !== campo()) return;
+  cursoreFormula = campo().selectionStart;
+}
+
+function modoFormula() {
+  return formulaSporca && campo().value.trimStart().startsWith("=");
+}
+
+function aggiornaModoFormula() {
+  document.body.classList.toggle("modo-formula", modoFormula());
+}
+
+function sulFoglioDellaFormula() {
+  return !ancoraFormula || ancoraFormula.indice === indice;
+}
+
+function ricordaAncora() {
+  if (!ancoraFormula) ancoraFormula = { indice, c: attiva.c, r: attiva.r };
+}
+
+function inStringa(testo, posizione) {
+  let aperta = false;
+  for (let i = 0; i < posizione; i += 1) {
+    if (testo[i] !== '"') continue;
+    if (testo[i + 1] === '"') {
+      i += 1;
+      continue;
+    }
+    aperta = !aperta;
+  }
+  return aperta;
+}
+
+function tokenCheTocca(testo, caret) {
+  const motivo = /(?:[A-Za-z_][A-Za-z0-9_]*\.)?[A-Za-z]+\d+(?::(?:[A-Za-z_][A-Za-z0-9_]*\.)?[A-Za-z]+\d+)?/g;
+  let trovato = motivo.exec(testo);
+  while (trovato) {
+    const da = trovato.index;
+    const a = da + trovato[0].length;
+    if (caret >= da && caret <= a && !inStringa(testo, da)) return { da, a };
+    trovato = motivo.exec(testo);
+  }
+  return null;
+}
+
+function testoRiferimento(c1, r1, c2, r2) {
+  const sinistra = Math.min(c1, c2);
+  const destra = Math.max(c1, c2);
+  const alto = Math.min(r1, r2);
+  const basso = Math.max(r1, r2);
+  const ancora = ancoraFormula || { indice };
+  const nomeFormula = libro.fogli[ancora.indice]?.nome || "";
+  const prefisso = nomeFormula && nomeFormula !== corrente().nome ? `${corrente().nome}.` : "";
+  const prima = `${prefisso}${lettereDaColonna(sinistra)}${alto}`;
+  if (sinistra === destra && alto === basso) return prima;
+  return `${prima}:${lettereDaColonna(destra)}${basso}`;
+}
+
+function iniziaPuntamento(c, r, estendi) {
+  ricordaAncora();
+  const testo = campo().value;
+  const campoAttivo = document.activeElement === campo();
+  const inizio = campoAttivo ? campo().selectionStart : (cursoreFormula ?? testo.length);
+  const fine = campoAttivo ? campo().selectionEnd : inizio;
+  let da = inizio;
+  let a = fine;
+  if (da === a) {
+    const token = tokenCheTocca(testo, inizio);
+    if (token) {
+      da = token.da;
+      a = token.a;
+    }
+  }
+  const c1 = estendi && areaFormula ? areaFormula.c1 : c;
+  const r1 = estendi && areaFormula ? areaFormula.r1 : r;
+  puntamento = { da, a, c1, r1, attivo: true };
+  applicaPuntamento(c1, r1, c, r);
+}
+
+function applicaPuntamento(c1, r1, c2, r2) {
+  const riferimento = testoRiferimento(c1, r1, c2, r2);
+  const testo = campo().value;
+  campo().value = testo.slice(0, puntamento.da) + riferimento + testo.slice(puntamento.a);
+  puntamento.a = puntamento.da + riferimento.length;
+  areaFormula = {
+    foglio: indice,
+    c1: Math.min(c1, c2),
+    r1: Math.min(r1, r2),
+    c2: Math.max(c1, c2),
+    r2: Math.max(r1, r2),
+  };
+  formulaSporca = true;
+  aggiornaModoFormula();
+  campo().focus();
+  campo().setSelectionRange(puntamento.a, puntamento.a);
+  cursoreFormula = puntamento.a;
+  evidenzia();
+  if (sulFoglioDellaFormula()) mostraDigitazione();
+  stato("Riferimento messo nella formula. Per un'altra cella scrivi + oppure ; e clicca di nuovo.");
+}
+
+function estendiPuntamento(c, r) {
+  if (!puntamento?.attivo) return;
+  applicaPuntamento(puntamento.c1, puntamento.r1, c, r);
 }
 
 function nuovo() {
@@ -284,11 +472,16 @@ function inviaLibroAttuale(id) {
 
 function commitSilenzioso() {
   if (!formulaSporca) return false;
-  const foglio = corrente();
-  const indirizzo = etichetta(attiva.c, attiva.r);
+  const ancora = ancoraFormula || { indice, c: attiva.c, r: attiva.r };
+  const foglio = libro.fogli[ancora.indice] || corrente();
+  const indirizzo = etichetta(ancora.c, ancora.r);
   const valore = campo().value;
   const prima = foglio.celle[indirizzo] ?? "";
   formulaSporca = false;
+  ancoraFormula = null;
+  puntamento = null;
+  areaFormula = null;
+  aggiornaModoFormula();
   if (valore === prima) return false;
   if (valore.trim() === "") delete foglio.celle[indirizzo];
   else foglio.celle[indirizzo] = valore;
@@ -327,6 +520,7 @@ function scegliCella(c, r, estendi) {
   else evidenzia();
   aggiornaFormula();
   aggiornaEtichetta();
+  if (document.activeElement !== campo()) campo().focus();
 }
 
 function allarga(righe, colonne) {
@@ -397,6 +591,19 @@ function disegnaSchede() {
 
 function passaA(posizione) {
   if (posizione === indice) return;
+  if (modoFormula()) {
+    ricordaAncora();
+    areaFormula = null;
+    puntamento = null;
+    indice = posizione;
+    disegnaSchede();
+    disegna();
+    campo().focus();
+    const pos = cursoreFormula ?? campo().value.length;
+    campo().setSelectionRange(pos, pos);
+    stato("Clicca la cella da mettere nella formula.");
+    return;
+  }
   commitSilenzioso();
   indice = posizione;
   attiva = { c: 1, r: 1 };
@@ -613,10 +820,22 @@ function disegna() {
       td.addEventListener("mousedown", (evento) => {
         if (evento.button !== 0) return;
         evento.preventDefault();
+        if (modoFormula()) {
+          iniziaPuntamento(colonna, riga, evento.shiftKey);
+          return;
+        }
+        if (!evento.shiftKey && dentroSelezione(colonna, riga, unione)) {
+          spostamento = { x: evento.clientX, y: evento.clientY, c: colonna, r: riga, partito: false, zona: limiti() };
+          return;
+        }
         trascinando = true;
         scegliCella(colonna, riga, evento.shiftKey);
       });
       td.addEventListener("mouseenter", () => {
+        if (puntamento?.attivo) {
+          estendiPuntamento(colonna, riga);
+          return;
+        }
         if (!trascinando) return;
         estesa = unione
           ? { c: unione.c + unione.w - 1, r: unione.r + unione.h - 1 }
@@ -631,6 +850,7 @@ function disegna() {
   tabella.replaceChildren(colgroup, thead, tbody);
   evidenzia();
   aggiornaEtichetta();
+  if (formulaSporca && sulFoglioDellaFormula()) mostraDigitazione();
 }
 
 function maniglia(classe, titolo, avviaTrascinamento, azzera) {
@@ -673,6 +893,8 @@ function dipingiCella(td, stile, info) {
 
 function evidenzia() {
   const zona = limiti();
+  const sulPosto = sulFoglioDellaFormula();
+  const area = areaFormula && areaFormula.foglio === indice ? areaFormula : null;
   document.querySelectorAll("#griglia td").forEach((td) => {
     const c = Number(td.dataset.c);
     const r = Number(td.dataset.r);
@@ -681,10 +903,19 @@ function evidenzia() {
     const c2 = c + w - 1;
     const r2 = r + h - 1;
     const dentro = !(c2 < zona.c1 || c > zona.c2 || r2 < zona.r1 || r > zona.r2);
-    td.classList.toggle("nel-intervallo", dentro);
-    td.classList.toggle("attiva", c === attiva.c && r === attiva.r);
+    const nelPunto = area && !(c2 < area.c1 || c > area.c2 || r2 < area.r1 || r > area.r2);
+    td.classList.toggle("nel-intervallo", sulPosto && dentro);
+    td.classList.toggle("attiva", sulPosto && c === attiva.c && r === attiva.r);
+    td.classList.toggle("in-formula", Boolean(nelPunto));
   });
   aggiornaBarra();
+}
+
+function mostraDigitazione() {
+  const td = document.querySelector("#griglia td.attiva");
+  if (!td) return;
+  td.textContent = campo().value;
+  td.classList.remove("cella-numero", "cella-errore");
 }
 
 function aggiornaFormula() {
@@ -736,6 +967,9 @@ function inserisciNellaRelazione() {
       da: pezzo.da,
       a: pezzo.a,
       righe: pezzo.righe,
+      larghezze: pezzo.larghezze,
+      altezze: pezzo.altezze,
+      aspetto: pezzo.aspetto,
     },
     "*",
   );
@@ -948,6 +1182,234 @@ function chiudiRidimensiona() {
   ricorda();
   aggiornaIntestazione();
   stato(era.tipo === "colonna" ? "Larghezza della colonna aggiornata." : "Altezza della riga aggiornata.");
+}
+
+function dentroSelezione(colonna, riga, unione) {
+  const zona = limiti();
+  const c1 = unione ? unione.c : colonna;
+  const r1 = unione ? unione.r : riga;
+  const c2 = unione ? unione.c + unione.w - 1 : colonna;
+  const r2 = unione ? unione.r + unione.h - 1 : riga;
+  return !(c2 < zona.c1 || c1 > zona.c2 || r2 < zona.r1 || r1 > zona.r2);
+}
+
+function cambiaStruttura(tipo, asse, dove) {
+  commitSilenzioso();
+  const zona = limiti();
+  const foglio = corrente();
+  assicuraAspetto(foglio);
+  let op;
+  if (tipo === "inserisci") {
+    const da = dove === "prima"
+      ? (asse === "riga" ? zona.r1 : zona.c1)
+      : (asse === "riga" ? zona.r2 + 1 : zona.c2 + 1);
+    op = { tipo: "inserisci", asse, da, quanti: 1 };
+  } else {
+    const da = asse === "riga" ? zona.r1 : zona.c1;
+    const quanti = asse === "riga" ? zona.r2 - zona.r1 + 1 : zona.c2 - zona.c1 + 1;
+    const piena = fasciaHaContenuto(foglio, asse, da, quanti);
+    if (piena) {
+      const cosa = asse === "riga"
+        ? (quanti > 1 ? `queste ${quanti} righe` : "questa riga")
+        : (quanti > 1 ? `queste ${quanti} colonne` : "questa colonna");
+      const dopo = asse === "riga" ? "Le righe sotto salgono." : "Le colonne a destra si avvicinano.";
+      if (!window.confirm(`Togliere ${cosa}? ${dopo}`)) return;
+    }
+    op = { tipo: "togli", asse, da, quanti, piena };
+  }
+  const esito = applicaTaglio(libro, indice, op);
+  if (!esito.ok) {
+    stato(esito.messaggio);
+    return;
+  }
+  if (asse === "riga") attiva = { c: Math.min(attiva.c, corrente().colonne), r: esito.cursore };
+  else attiva = { c: esito.cursore, r: Math.min(attiva.r, corrente().righe) };
+  estesa = { ...attiva };
+  modificato = true;
+  ricorda();
+  aggiornaIntestazione();
+  disegna();
+  aggiornaFormula();
+  const messaggi = {
+    "inserisci-riga-prima": "Ho aggiunto una riga sopra.",
+    "inserisci-riga-dopo": "Ho aggiunto una riga sotto.",
+    "inserisci-colonna-prima": "Ho aggiunto una colonna a sinistra.",
+    "inserisci-colonna-dopo": "Ho aggiunto una colonna a destra.",
+    "togli-riga": op.piena
+      ? "Ho tolto la riga. Se una formula la usava, ora mostra #RIF!."
+      : "Ho tolto la riga.",
+    "togli-colonna": op.piena
+      ? "Ho tolto la colonna. Se una formula la usava, ora mostra #RIF!."
+      : "Ho tolto la colonna.",
+  };
+  stato(messaggi[`${tipo}-${asse}${dove ? `-${dove}` : ""}`] || "Foglio aggiornato.");
+}
+
+function mostraArrivo(zona, dc, dr) {
+  document.querySelectorAll("#griglia td.arrivo-sposta").forEach((td) => td.classList.remove("arrivo-sposta"));
+  if (!dc && !dr) return;
+  const foglio = corrente();
+  for (let r = zona.r1; r <= zona.r2; r += 1) {
+    for (let c = zona.c1; c <= zona.c2; c += 1) {
+      const arrivoC = c + dc;
+      const arrivoR = r + dr;
+      if (arrivoC < 1 || arrivoR < 1 || arrivoC > foglio.colonne || arrivoR > foglio.righe) continue;
+      const td = document.querySelector(`#griglia td[data-c="${arrivoC}"][data-r="${arrivoR}"]`);
+      if (td) td.classList.add("arrivo-sposta");
+    }
+  }
+}
+
+function muoviSpostamento(evento) {
+  if (!spostamento || ridimensiona) return;
+  const dx = evento.clientX - spostamento.x;
+  const dy = evento.clientY - spostamento.y;
+  if (!spostamento.partito) {
+    if (Math.hypot(dx, dy) < 5) return;
+    spostamento.partito = true;
+    trascinando = false;
+  }
+  const copia = evento.ctrlKey || evento.metaKey;
+  document.body.classList.toggle("sta-spostando", !copia);
+  document.body.classList.toggle("sta-copiando", copia);
+  if (spostamento.partito && spostamento.copia !== copia) {
+    spostamento.copia = copia;
+    stato(copia ? "Tieni premuto Ctrl e rilascia per copiare." : "Rilascia per spostare le celle.");
+  }
+  const sotto = document.elementFromPoint(evento.clientX, evento.clientY)?.closest?.("td");
+  if (!sotto?.dataset.c || !sotto.closest("#griglia")) {
+    document.querySelectorAll("#griglia td.arrivo-sposta").forEach((td) => td.classList.remove("arrivo-sposta"));
+    return;
+  }
+  spostamento.dc = Number(sotto.dataset.c) - spostamento.c;
+  spostamento.dr = Number(sotto.dataset.r) - spostamento.r;
+  mostraArrivo(spostamento.zona, spostamento.dc, spostamento.dr);
+}
+
+function chiudiSpostamento(evento) {
+  if (!spostamento) return;
+  const gesto = spostamento;
+  spostamento = null;
+  document.body.classList.remove("sta-spostando", "sta-copiando");
+  document.querySelectorAll("#griglia td.arrivo-sposta").forEach((td) => td.classList.remove("arrivo-sposta"));
+  const mosso = gesto.partito || Math.hypot(evento.clientX - gesto.x, evento.clientY - gesto.y) >= 5;
+  if (!mosso) {
+    scegliCella(gesto.c, gesto.r, false);
+    return;
+  }
+  const sotto = document.elementFromPoint(evento.clientX, evento.clientY)?.closest?.("td");
+  if (!sotto?.dataset.c || !sotto.closest("#griglia")) {
+    stato("Spostamento annullato.");
+    return;
+  }
+  const dc = Number(sotto.dataset.c) - gesto.c;
+  const dr = Number(sotto.dataset.r) - gesto.r;
+  if (!dc && !dr) return;
+  commitSilenzioso();
+  const copia = evento.ctrlKey || evento.metaKey;
+  const esito = spostaSelezione(libro, indice, gesto.zona, dc, dr, copia);
+  if (!esito.ok) {
+    stato(esito.messaggio);
+    return;
+  }
+  attiva = { c: esito.zona.c1, r: esito.zona.r1 };
+  estesa = { c: esito.zona.c2, r: esito.zona.r2 };
+  modificato = true;
+  ricorda();
+  aggiornaIntestazione();
+  disegna();
+  aggiornaFormula();
+  campo().focus();
+  stato(copia
+    ? "Celle copiate. L'originale è rimasto al suo posto."
+    : "Celle spostate. Le formule che le citavano ora puntano al posto nuovo.");
+}
+
+function cancellaContenuto() {
+  const zona = limiti();
+  const foglio = corrente();
+  let tolto = false;
+  for (let riga = zona.r1; riga <= zona.r2; riga += 1) {
+    for (let colonna = zona.c1; colonna <= zona.c2; colonna += 1) {
+      const nome = etichetta(colonna, riga);
+      if (!Object.prototype.hasOwnProperty.call(foglio.celle, nome)) continue;
+      delete foglio.celle[nome];
+      tolto = true;
+    }
+  }
+  formulaSporca = false;
+  if (tolto) {
+    modificato = true;
+    ricorda();
+    aggiornaIntestazione();
+  }
+  disegna();
+  aggiornaFormula();
+  stato(tolto ? "Contenuto cancellato." : "Non c'era niente da cancellare.");
+}
+
+function copiaAppunti() {
+  commitSilenzioso();
+  const zona = limiti();
+  const foglio = corrente();
+  assicuraAspetto(foglio);
+  const celle = [];
+  for (let riga = zona.r1; riga <= zona.r2; riga += 1) {
+    for (let colonna = zona.c1; colonna <= zona.c2; colonna += 1) {
+      const nome = etichetta(colonna, riga);
+      const valore = Object.prototype.hasOwnProperty.call(foglio.celle, nome) ? foglio.celle[nome] : null;
+      const stile = foglio.formati[nome] ? JSON.parse(JSON.stringify(foglio.formati[nome])) : null;
+      if (valore == null && !stile) continue;
+      celle.push({ c: colonna - zona.c1, r: riga - zona.r1, valore, stile });
+    }
+  }
+  const unioni = [];
+  for (const unione of foglio.unioni || []) {
+    const c2 = unione.c + unione.w - 1;
+    const r2 = unione.r + unione.h - 1;
+    const dentro = unione.c >= zona.c1 && c2 <= zona.c2 && unione.r >= zona.r1 && r2 <= zona.r2;
+    const tocca = !(c2 < zona.c1 || unione.c > zona.c2 || r2 < zona.r1 || unione.r > zona.r2);
+    if (dentro) unioni.push({ c: unione.c - zona.c1, r: unione.r - zona.r1, w: unione.w, h: unione.h });
+    else if (tocca) {
+      stato("Una cella unita è solo in parte nella selezione. Premi Dividi, poi copiala.");
+      return;
+    }
+  }
+  if (!celle.length && !unioni.length) {
+    stato("Queste celle sono vuote.");
+    return;
+  }
+  appunti = {
+    larghezza: zona.c2 - zona.c1 + 1,
+    altezza: zona.r2 - zona.r1 + 1,
+    origineC: zona.c1,
+    origineR: zona.r1,
+    celle,
+    unioni,
+  };
+  stato("Celle copiate. Scegli la cella di arrivo e premi Incolla.");
+}
+
+function incollaAppunti() {
+  if (!appunti) {
+    stato("Prima copia delle celle con il pulsante Copia.");
+    return;
+  }
+  commitSilenzioso();
+  const esito = incollaBlocco(libro, indice, attiva.c, attiva.r, appunti);
+  if (!esito.ok) {
+    stato(esito.messaggio);
+    return;
+  }
+  attiva = { c: esito.zona.c1, r: esito.zona.r1 };
+  estesa = { c: esito.zona.c2, r: esito.zona.r2 };
+  modificato = true;
+  ricorda();
+  aggiornaIntestazione();
+  disegna();
+  aggiornaFormula();
+  stato("Celle incollate.");
+  campo().focus();
 }
 
 function aggiornaBarra() {

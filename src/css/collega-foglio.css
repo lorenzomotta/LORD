@@ -92,6 +92,26 @@
   background: #fde8e8;
 }
 
+.blocco-intervallo-foglio td.cella-numero {
+  text-align: right;
+}
+
+.blocco-intervallo-foglio td.allinea-sinistra {
+  text-align: left;
+}
+
+.blocco-intervallo-foglio td.allinea-centro {
+  text-align: center;
+}
+
+.blocco-intervallo-foglio td.allinea-destra {
+  text-align: right;
+}
+
+.blocco-intervallo-foglio td.unita {
+  vertical-align: middle;
+}
+
 .blocco-intervallo-foglio.evidenziato {
   outline: 2px solid #f0c36a;
 }

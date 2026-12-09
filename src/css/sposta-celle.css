@@ -1,0 +1,22 @@
+.griglia td.nel-intervallo {
+  cursor: grab;
+}
+
+body.tasto-copia .griglia td.nel-intervallo {
+  cursor: copy;
+}
+
+body.sta-spostando,
+body.sta-spostando * {
+  cursor: grabbing;
+}
+
+body.sta-copiando,
+body.sta-copiando * {
+  cursor: copy;
+}
+
+.griglia td.arrivo-sposta {
+  outline: 2px dashed #1f4d3a;
+  outline-offset: -2px;
+}

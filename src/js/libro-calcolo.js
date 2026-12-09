@@ -6,6 +6,9 @@ import {
   ALTEZZA_MIN,
   LARGHEZZA_MAX,
   LARGHEZZA_MIN,
+  mappaUnioni,
+  misuraColonna,
+  misuraRiga,
   numeroDi,
   pulisciFormato,
   pulisciMisure,
@@ -174,24 +177,53 @@ export function matrice(libro, nomeFoglio, da, a) {
   const inizio = analizzaIndirizzo(da);
   const fine = analizzaIndirizzo(a);
   if (!foglio || !inizio || !fine) return null;
-  const viste = calcolaLibro(libro);
+  const viste = visteLibro(libro);
   const colonnaMin = Math.min(inizio.colonna, fine.colonna);
   const colonnaMax = Math.max(inizio.colonna, fine.colonna);
   const rigaMin = Math.min(inizio.riga, fine.riga);
   const rigaMax = Math.max(inizio.riga, fine.riga);
+  const mappe = mappaUnioni(foglio.unioni);
+  const larghezze = [];
+  for (let colonna = colonnaMin; colonna <= colonnaMax; colonna += 1) larghezze.push(misuraColonna(foglio.larghezze, colonna));
+  const altezze = [];
+  for (let riga = rigaMin; riga <= rigaMax; riga += 1) altezze.push(misuraRiga(foglio.altezze, riga));
   const righe = [];
+  const aspetto = [];
   for (let riga = rigaMin; riga <= rigaMax; riga += 1) {
     const rigaValori = [];
+    const rigaAspetto = [];
     for (let colonna = colonnaMin; colonna <= colonnaMax; colonna += 1) {
       const etichetta = lettereDaColonna(colonna) + riga;
-      rigaValori.push(viste[nomeFoglio]?.[etichetta] ?? "");
+      const info = viste[nomeFoglio]?.[etichetta] || { testo: "", numero: null };
+      const testo = info.testo ?? "";
+      rigaValori.push(testo);
+      const coperta = mappe.coperta.get(`${colonna},${riga}`);
+      if (coperta && coperta.c >= colonnaMin && coperta.c <= colonnaMax && coperta.r >= rigaMin && coperta.r <= rigaMax) {
+        rigaAspetto.push({ salta: true });
+        continue;
+      }
+      const origine = mappe.origine.get(`${colonna},${riga}`);
+      let w = 1;
+      let h = 1;
+      if (origine) {
+        w = Math.min(origine.c + origine.w - 1, colonnaMax) - colonna + 1;
+        h = Math.min(origine.r + origine.h - 1, rigaMax) - riga + 1;
+      }
+      const pezzo = { w, h, numero: info.numero != null && !String(testo).startsWith("#") };
+      const stile = foglio.formati?.[etichetta];
+      if (stile) pezzo.stile = stile;
+      rigaAspetto.push(pezzo);
     }
     righe.push(rigaValori);
+    aspetto.push(rigaAspetto);
   }
   return {
     da: lettereDaColonna(colonnaMin) + rigaMin,
     a: lettereDaColonna(colonnaMax) + rigaMax,
     righe,
+    larghezze,
+    altezze,
+    aspetto,
   };
 }
 
